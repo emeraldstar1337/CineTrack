@@ -9,6 +9,9 @@
   </p>
 
   <p>
+    <a href="https://github.com/emeraldstar1337/CineTrack/releases/latest">
+      <img src="https://img.shields.io/github/v/release/emeraldstar1337/CineTrack?label=Release&color=0F9965" alt="Latest Release" />
+    </a>
     <a href="https://github.com/emeraldstar1337/CineTrack/actions/workflows/android-ci.yml">
       <img src="https://github.com/emeraldstar1337/CineTrack/actions/workflows/android-ci.yml/badge.svg" alt="Android CI" />
     </a>
@@ -21,7 +24,7 @@
   </p>
 
   <p>
-    <a href="#русский"><b>Русский</b></a> · <a href="#english"><b>English</b></a>
+    <a href="https://github.com/emeraldstar1337/CineTrack/releases/latest"><b>Скачать APK / Download APK</b></a> · <a href="#русский"><b>Русский</b></a> · <a href="#english"><b>English</b></a>
   </p>
 </div>
 
