@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CineTrack</string>
+
+    <!-- Top-level navigation -->
+    <string name="nav_home">Главная</string>
+    <string name="nav_discover">Обзор</string>
+    <string name="nav_library">Список</string>
+    <string name="nav_settings">Настройки</string>
+
+    <!-- Default profile -->
+    <string name="default_profile_name">Киноман</string>
+    <string name="edit_profile_title">Имя профиля</string>
+    <string name="edit_profile_hint">Ваше локальное имя</string>
+
+    <!-- Common actions -->
+    <string name="action_save">Сохранить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_undo">Отменить</string>
+    <string name="action_retry">Повторить</string>
+    <string name="action_clear">Очистить</string>
+    <string name="action_close">Закрыть</string>
+    <string name="action_refresh">Обновить</string>
+    <string name="action_back">Назад</string>
+    <string name="action_confirm">Подтвердить</string>
+
+    <!-- Media types -->
+    <string name="filter_all">Все</string>
+    <string name="filter_movies">Фильмы</string>
+    <string name="filter_series">Сериалы</string>
+    <string name="badge_movie">ФИЛЬМ</string>
+    <string name="badge_series">СЕРИАЛ</string>
+
+    <!-- Watch statuses -->
+    <string name="status_untracked">Не отслеживается</string>
+    <string name="status_watchlist">В планах</string>
+    <string name="status_watching">Смотрю сейчас</string>
+    <string name="status_watched">Просмотрено</string>
+    <string name="status_dropped">Брошено</string>
+    <string name="status_favorites">Любимое</string>
+    <string name="action_mark_watched">Просмотрено</string>
+    <string name="action_start_watching">Смотреть</string>
+    <string name="action_remove_library">Удалить из списка</string>
+    <string name="action_more_status_options">Другие статусы</string>
+
+    <!-- Home screen -->
+    <string name="home_stat_movies">Фильмов просмотрено</string>
+    <string name="home_stat_series">Сериалов отслеживается</string>
+    <string name="home_stat_episodes">Эпизодов просмотрено</string>
+    <string name="home_rating_distribution">Распределение оценок</string>
+    <string name="home_avg_rating">Средняя %1$.1f ★ (%2$d)</string>
+    <string name="home_continue_watching">Продолжаю смотреть</string>
+    <string name="home_recently_logged">Недавно просмотрено</string>
+    <string name="home_episode_plus_one">Серия +1</string>
+    <string name="home_season_ep_short">С%1$d · Э%2$d</string>
+    <string name="home_empty_title">Ваш кинодневник пока пуст</string>
+    <string name="home_empty_subtitle">Ищите фильмы и сериалы, ставьте оценки с половинками звёзд, отмечайте серии и храните всё локально на устройстве.</string>
+    <string name="home_explore_cta">Найти фильмы и сериалы</string>
+    <string name="home_toggle_theme">Переключить тему</string>
+    <string name="snackbar_episode_rollover">Переход на Сезон %1$d, Серию %2$d</string>
+    <string name="snackbar_series_completed">Сериал «%1$s» завершён!</string>
+
+    <!-- Discover / Search screen -->
+    <string name="discover_search_hint">Поиск фильмов и сериалов…</string>
+    <string name="discover_popular_movies">Популярные фильмы</string>
+    <string name="discover_popular_series">Популярные сериалы</string>
+    <string name="discover_see_all">Все</string>
+    <string name="discover_recent_searches">Недавние</string>
+    <string name="discover_no_results">Ничего не найдено по запросу «%1$s»</string>
+    <string name="discover_no_results_hint">Проверьте написание или попробуйте оригинальное название.</string>
+    <string name="discover_offline_title">Не удалось загрузить каталог</string>
+    <string name="discover_offline_hint">Проверьте подключение к сети. Ваш локальный список по-прежнему доступен офлайн.</string>
+    <string name="discover_fallback_notice">TMDB недоступен, показаны результаты Cinemeta</string>
+
+    <!-- Library screen -->
+    <string name="library_title">Мой список</string>
+    <string name="library_view_grid">Сетка постеров</string>
+    <string name="library_view_diary">Дневник просмотров</string>
+    <string name="library_sort">Сортировка</string>
+    <string name="sort_recent">Недавно обновлённые</string>
+    <string name="sort_rating">По моей оценке</string>
+    <string name="sort_year">По году выхода</string>
+    <string name="sort_title">По названию А–Я</string>
+    <string name="library_rating_filter_chip">Оценка %1$s ★</string>
+    <string name="library_empty_filtered">По выбранным фильтрам ничего нет</string>
+    <string name="library_diary_empty">В дневнике пока нет записей</string>
+    <string name="library_diary_empty_hint">Отметьте фильм просмотренным или напишите отзыв, чтобы начать вести дневник.</string>
+    <string name="library_rewatch_badge">Пересмотр</string>
+
+    <!-- Title Detail screen -->
+    <string name="detail_personal_log">Ваша оценка и заметка</string>
+    <string name="detail_your_rating">Нажмите или проведите для оценки</string>
+    <string name="detail_rating_value">%1$s / 5</string>
+    <string name="detail_clear_rating">Сбросить оценку</string>
+    <string name="detail_favorite_add">В любимое</string>
+    <string name="detail_favorite_remove">Убрать из любимого</string>
+    <string name="detail_edit_log">Изменить запись</string>
+    <string name="detail_write_review">Написать отзыв</string>
+    <string name="detail_log_rewatch">+ Пересмотр</string>
+    <string name="detail_watch_history">История просмотров</string>
+    <string name="detail_watched_on">Просмотрено %1$s</string>
+    <string name="detail_episode_progress">Прогресс серий</string>
+    <string name="detail_progress_summary">%1$d из %2$d сер. · %3$d%%</string>
+    <string name="detail_season_label">Сезон %1$d</string>
+    <string name="detail_season_episodes_count">%1$d сер.</string>
+    <string name="detail_episode_label">Серия %1$d</string>
+    <string name="detail_pick_season">Выберите сезон</string>
+    <string name="detail_pick_episode">Выберите серию</string>
+    <string name="detail_new_episodes_badge">Вышли новые серии</string>
+    <string name="detail_resume_watching">Продолжить</string>
+    <string name="detail_about">Описание</string>
+    <string name="detail_director">Режиссёр</string>
+    <string name="detail_cast">В ролях</string>
+    <string name="detail_runtime_min">%1$d мин</string>
+    <string name="detail_show_more">Показать полностью</string>
+    <string name="detail_show_less">Свернуть</string>
+    <string name="detail_remove_confirm_title">Удалить из списка?</string>
+    <string name="detail_remove_confirm_body">Оценка, отзыв и все записи в дневнике для «%1$s» будут удалены безвозвратно.</string>
+    <string name="snackbar_removed_from_library">Удалено: «%1$s»</string>
+
+    <!-- Log editor bottom sheet -->
+    <string name="log_sheet_title_new">Запись о просмотре</string>
+    <string name="log_sheet_title_edit">Редактировать запись</string>
+    <string name="log_sheet_title_rewatch">Записать пересмотр</string>
+    <string name="log_sheet_date">Дата просмотра</string>
+    <string name="log_sheet_rewatch">Это пересмотр</string>
+    <string name="log_sheet_like">Любимое ♥</string>
+    <string name="log_sheet_review_label">Отзыв или личная заметка</string>
+    <string name="log_sheet_review_hint">Какие впечатления остались?</string>
+    <string name="log_sheet_save">Сохранить запись</string>
+    <string name="log_sheet_delete_entry">Удалить запись</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Настройки CineTrack</string>
+    <string name="settings_section_profile">Профиль</string>
+    <string name="settings_section_appearance">Внешний вид</string>
+    <string name="settings_section_metadata">Метаданные и постеры</string>
+    <string name="settings_section_backup">Данные и бэкапы</string>
+    <string name="settings_section_about">О приложении</string>
+
+    <string name="settings_display_name">Локальное имя</string>
+    <string name="settings_theme_mode">Тема оформления</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="settings_dynamic_color">Системные цвета (Material You)</string>
+    <string name="settings_dynamic_color_desc">Подстраивать палитру под обои устройства на Android 12+</string>
+    <string name="settings_dynamic_color_unavailable">Требуется Android 12 или выше</string>
+    <string name="settings_language">Язык интерфейса</string>
+    <string name="language_system">Как в системе</string>
+    <string name="language_english">English</string>
+    <string name="language_russian">Русский</string>
+
+    <string name="settings_provider_active">Активный источник</string>
+    <string name="settings_provider_cinemeta">Cinemeta (встроен, без ключа)</string>
+    <string name="settings_provider_tmdb">TMDB + резервный Cinemeta</string>
+    <string name="settings_tmdb_key">API-ключ TMDB (опционально)</string>
+    <string name="settings_tmdb_key_set">Сохранён локально (не попадает в экспорт)</string>
+    <string name="settings_tmdb_key_empty">Укажите свой бесплатный ключ TMDB для русских описаний и постеров</string>
+    <string name="settings_tmdb_dialog_title">API-ключ TMDB</string>
+    <string name="settings_tmdb_dialog_desc">Вставьте TMDB v3 API Key или v4 Read Access Token. Хранится только на устройстве и никогда не включается в JSON-бэкап.</string>
+    <string name="settings_tmdb_dialog_hint">API-ключ или Bearer-токен</string>
+    <string name="settings_tmdb_test">Проверить</string>
+    <string name="settings_tmdb_testing">Проверка ключа…</string>
+    <string name="settings_tmdb_valid">Ключ TMDB работает!</string>
+    <string name="settings_tmdb_invalid">Не удалось проверить ключ TMDB. Проверьте ключ или сеть.</string>
+
+    <string name="settings_export_file">Экспорт JSON в файл</string>
+    <string name="settings_export_file_desc">Сохранить переносимую резервную копию на устройстве</string>
+    <string name="settings_copy_json">Копировать JSON в буфер</string>
+    <string name="settings_import_file">Импорт JSON из файла</string>
+    <string name="settings_import_clipboard">Восстановить JSON из буфера</string>
+    <string name="settings_clear_cache">Очистить кеш постеров</string>
+    <string name="settings_reset_library">Очистить всю библиотеку</string>
+    <string name="settings_reset_library_desc">Удалить все отслеживаемые тайтлы и дневник</string>
+
+    <string name="backup_exported_file">Резервная копия сохранена</string>
+    <string name="backup_copied_clipboard">JSON скопирован в буфер обмена</string>
+    <string name="backup_import_confirm_title">Импортировать резервную копию?</string>
+    <string name="backup_import_confirm_body">Найдено тайтлов: %1$d, записей дневника: %2$d. Объединение оставит более свежие изменения; замена перезапишет всю библиотеку.</string>
+    <string name="backup_import_merge">Объединить</string>
+    <string name="backup_import_replace">Заменить всё</string>
+    <string name="backup_import_success">Импортировано тайтлов: %1$d, записей: %2$d</string>
+    <string name="backup_error_empty">Пустые данные для импорта</string>
+    <string name="backup_error_invalid_json">Некорректный формат JSON</string>
+    <string name="backup_error_unknown_app">Файл не является бэкапом CineTrack</string>
+    <string name="backup_error_unsupported_version">Неподдерживаемая версия формата бэкапа</string>
+    <string name="backup_error_invalid_items">Повреждённые записи тайтлов в файле</string>
+    <string name="backup_error_orphan_diary">Записи дневника ссылаются на отсутствующие тайтлы</string>
+    <string name="settings_cache_cleared">Кеш постеров очищен</string>
+    <string name="settings_reset_confirm_title">Очистить всю библиотеку?</string>
+    <string name="settings_reset_confirm_body">Все фильмы, сериалы, оценки, отзывы и записи дневника на этом устройстве будут удалены. Сначала сохраните JSON-бэкап, если данные нужны.</string>
+    <string name="settings_library_reset_done">Библиотека очищена</string>
+
+    <string name="settings_about_version">Версия %1$s</string>
+    <string name="settings_about_license">Лицензия GNU GPL v3.0</string>
+    <string name="settings_about_attribution">Метаданные каталога предоставляются Cinemeta и опционально TMDB API. CineTrack не аффилирован с TMDB или Letterboxd.</string>
+</resources>
