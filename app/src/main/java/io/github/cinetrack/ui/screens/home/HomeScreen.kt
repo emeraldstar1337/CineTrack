@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
@@ -96,6 +98,7 @@ fun HomeScreen(
     onOpenDetail: (MediaItem) -> Unit,
     onExploreClick: () -> Unit,
     onRatingBarClick: (Float) -> Unit,
+    onOpenStats: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
@@ -199,6 +202,60 @@ fun HomeScreen(
         ) {
             item(key = "stats_bento", contentType = "bento", span = { GridItemSpan(maxLineSpan) }) {
                 StatsBentoSection(stats = state.stats)
+            }
+
+            if (!state.isEmptyLibrary) {
+                item(key = "year_in_review_cta", contentType = "stats_cta", span = { GridItemSpan(maxLineSpan) }) {
+                    Surface(
+                        shape = CineTrackShapeTokens.CardContainer,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CineTrackShapeTokens.CardContainer)
+                            .clickable(onClick = onOpenStats),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(CineTrackRadii.Medium))
+                                    .background(MaterialTheme.colorScheme.tertiaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.BarChart,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.home_stats_cta),
+                                    style = CineTrackEmphasizedType.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(R.string.home_stats_cta_sub),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
 
             if (state.stats.ratedCount > 0) {
@@ -512,12 +569,8 @@ private fun ContinueWatchingCard(
     onOpen: () -> Unit,
     onAdvanceEpisode: () -> Unit,
 ) {
-    val watched = remember(item.currentSeason, item.currentEpisode, item.seasonEpisodeCounts) {
-        EpisodeProgressCalculator.watchedEpisodesCount(
-            item.currentSeason,
-            item.currentEpisode,
-            item.seasonEpisodeCounts,
-        )
+    val watched = remember(item.currentSeason, item.currentEpisode, item.seasonEpisodeCounts, item.watchedEpisodes) {
+        EpisodeProgressCalculator.watchedEpisodesCount(item)
     }
     val progress = remember(watched, item.totalEpisodes) {
         EpisodeProgressCalculator.progressFraction(watched, item.totalEpisodes)

@@ -26,6 +26,9 @@ interface MediaItemDao {
     @Query("SELECT * FROM media_items WHERE tmdbId = :tmdbId AND mediaType = :mediaType LIMIT 1")
     suspend fun getByTmdbId(tmdbId: Int, mediaType: String): MediaItemEntity?
 
+    @Query("SELECT * FROM media_items WHERE kinopoiskId = :kinopoiskId AND mediaType = :mediaType LIMIT 1")
+    suspend fun getByKinopoiskId(kinopoiskId: Int, mediaType: String): MediaItemEntity?
+
     @Upsert
     suspend fun upsert(entity: MediaItemEntity)
 
@@ -36,6 +39,7 @@ interface MediaItemDao {
         """
         UPDATE media_items SET
             tmdbId = :tmdbId,
+            kinopoiskId = :kinopoiskId,
             title = :title,
             originalTitle = :originalTitle,
             year = :year,
@@ -58,6 +62,7 @@ interface MediaItemDao {
     suspend fun updateMetadataOnly(
         id: String,
         tmdbId: Int?,
+        kinopoiskId: Int?,
         title: String,
         originalTitle: String?,
         year: Int?,
@@ -127,4 +132,62 @@ interface DiaryEntryDao {
 
     @Query("DELETE FROM diary_entries")
     suspend fun deleteAll()
+}
+
+@Dao
+interface CustomListDao {
+
+    @Query("SELECT * FROM custom_lists ORDER BY updatedAtEpochMillis DESC, id DESC")
+    fun observeAllLists(): Flow<List<CustomListEntity>>
+
+    @Query("SELECT * FROM custom_lists ORDER BY updatedAtEpochMillis DESC, id DESC")
+    suspend fun getAllLists(): List<CustomListEntity>
+
+    @Query("SELECT * FROM custom_lists WHERE id = :listId LIMIT 1")
+    fun observeListById(listId: Long): Flow<CustomListEntity?>
+
+    @Query("SELECT * FROM custom_lists WHERE id = :listId LIMIT 1")
+    suspend fun getListById(listId: Long): CustomListEntity?
+
+    @Query("SELECT * FROM custom_list_items ORDER BY listId ASC, position ASC, addedAtEpochMillis ASC")
+    fun observeAllListItems(): Flow<List<CustomListItemEntity>>
+
+    @Query("SELECT * FROM custom_list_items ORDER BY listId ASC, position ASC, addedAtEpochMillis ASC")
+    suspend fun getAllListItems(): List<CustomListItemEntity>
+
+    @Query("SELECT * FROM custom_list_items WHERE listId = :listId ORDER BY position ASC, addedAtEpochMillis ASC")
+    fun observeItemsForList(listId: Long): Flow<List<CustomListItemEntity>>
+
+    @Query("SELECT * FROM custom_list_items WHERE listId = :listId ORDER BY position ASC, addedAtEpochMillis ASC")
+    suspend fun getItemsForList(listId: Long): List<CustomListItemEntity>
+
+    @Query("SELECT listId FROM custom_list_items WHERE mediaId = :mediaId")
+    fun observeListIdsForMedia(mediaId: String): Flow<List<Long>>
+
+    @Query("SELECT listId FROM custom_list_items WHERE mediaId = :mediaId")
+    suspend fun getListIdsForMedia(mediaId: String): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertList(entity: CustomListEntity): Long
+
+    @Update
+    suspend fun updateList(entity: CustomListEntity)
+
+    @Query("DELETE FROM custom_lists WHERE id = :listId")
+    suspend fun deleteListById(listId: Long)
+
+    @Upsert
+    suspend fun upsertListItem(entity: CustomListItemEntity)
+
+    @Upsert
+    suspend fun upsertListItems(entities: List<CustomListItemEntity>)
+
+    @Query("DELETE FROM custom_list_items WHERE listId = :listId AND mediaId = :mediaId")
+    suspend fun deleteListItem(listId: Long, mediaId: String)
+
+    @Query("DELETE FROM custom_list_items")
+    suspend fun deleteAllListItems()
+
+    @Query("DELETE FROM custom_lists")
+    suspend fun deleteAllLists()
 }

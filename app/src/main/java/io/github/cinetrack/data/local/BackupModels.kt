@@ -10,9 +10,10 @@ data class CineTrackBackup(
     val profileName: String = "",
     val items: List<BackupMediaItem> = emptyList(),
     val diaryEntries: List<BackupDiaryEntry> = emptyList(),
+    val customLists: List<BackupCustomList> = emptyList(),
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
         const val APP_IDENTIFIER = "CineTrack"
     }
 }
@@ -21,6 +22,7 @@ data class CineTrackBackup(
 data class BackupMediaItem(
     val id: String,
     val tmdbId: Int? = null,
+    val kinopoiskId: Int? = null,
     val mediaType: String,
     val title: String,
     val originalTitle: String? = null,
@@ -45,6 +47,7 @@ data class BackupMediaItem(
     val totalSeasons: Int = 0,
     val totalEpisodes: Int = 0,
     val seasonEpisodeCounts: Map<Int, Int> = emptyMap(),
+    val watchedEpisodes: List<String> = emptyList(),
     val addedAtEpochMillis: Long = 0L,
     val updatedAtEpochMillis: Long = 0L,
 )
@@ -57,7 +60,18 @@ data class BackupDiaryEntry(
     val isRewatch: Boolean = false,
     val isLiked: Boolean = false,
     val note: String? = null,
+    val tags: List<String> = emptyList(),
     val createdAtEpochMillis: Long = 0L,
+)
+
+@Serializable
+data class BackupCustomList(
+    val name: String,
+    val description: String? = null,
+    val isRanked: Boolean = false,
+    val createdAtEpochMillis: Long = 0L,
+    val updatedAtEpochMillis: Long = 0L,
+    val mediaIds: List<String> = emptyList(),
 )
 
 enum class ImportMode {
@@ -83,4 +97,5 @@ data class ImportSummary(
     val importedItems: Int,
     val importedDiaryEntries: Int,
     val skippedOlderItems: Int,
+    val importedLists: Int = 0,
 )

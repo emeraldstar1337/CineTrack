@@ -1,5 +1,8 @@
 package io.github.cinetrack.data.repository
 
+import io.github.cinetrack.data.local.CustomListDao
+import io.github.cinetrack.data.local.CustomListEntity
+import io.github.cinetrack.data.local.CustomListItemEntity
 import io.github.cinetrack.data.local.DiaryEntryDao
 import io.github.cinetrack.data.local.DiaryEntryEntity
 import io.github.cinetrack.data.local.MediaItemDao
@@ -7,6 +10,8 @@ import io.github.cinetrack.data.local.encodeSeasonMap
 import io.github.cinetrack.data.local.encodeStringList
 import io.github.cinetrack.data.local.toDomain
 import io.github.cinetrack.data.local.toEntity
+import io.github.cinetrack.domain.CustomList
+import io.github.cinetrack.domain.CustomListWithItems
 import io.github.cinetrack.domain.DiaryEntry
 import io.github.cinetrack.domain.DiaryEntryWithMedia
 import io.github.cinetrack.domain.EpisodeAdvanceResult
@@ -20,6 +25,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 data class SeriesProgressUpdateResult(
@@ -37,6 +43,7 @@ data class RemovedItemSnapshot(
 class LibraryRepository(
     private val mediaItemDao: MediaItemDao,
     private val diaryEntryDao: DiaryEntryDao,
+    private val customListDao: CustomListDao? = null,
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
     private val todayEpochDay: () -> Long = { LocalDate.now().toEpochDay() },
 ) {
@@ -52,8 +59,14 @@ class LibraryRepository(
     suspend fun findByTmdbId(tmdbId: Int, mediaType: MediaType): MediaItem? =
         mediaItemDao.getByTmdbId(tmdbId, mediaType.name)?.toDomain()
 
+    suspend fun findByKinopoiskId(kinopoiskId: Int, mediaType: MediaType): MediaItem? =
+        mediaItemDao.getByKinopoiskId(kinopoiskId, mediaType.name)?.toDomain()
+
     fun observeDiaryEntriesForMedia(mediaId: String): Flow<List<DiaryEntry>> =
         diaryEntryDao.observeByMediaId(mediaId).map { list -> list.map { it.toDomain() } }
+
+    fun observeAllDiaryEntries(): Flow<List<DiaryEntry>> =
+        diaryEntryDao.observeAll().map { list -> list.map { it.toDomain() } }
 
     fun observeAllDiaryWithMedia(): Flow<List<DiaryEntryWithMedia>> =
         combine(
@@ -66,6 +79,162 @@ class LibraryRepository(
                 DiaryEntryWithMedia(entry = entry.toDomain(), media = media)
             }
         }
+
+    fun observeListsWithItems(): Flow<List<CustomListWithItems>> {
+        val dao = customListDao ?: return flowOf(emptyList())
+        return combine(
+            dao.observeAllLists(),
+            dao.observeAllListItems(),
+            mediaItemDao.observeAll(),
+        ) { lists, listItems, mediaEntities ->
+            val mediaById = mediaEntities.associateBy({ it.id }, { it.toDomain() })
+            val itemsByList = listItems.groupBy { it.listId }
+            lists.map { listEntity ->
+                val orderedItems = itemsByList[listEntity.id]
+                    .orEmpty()
+                    .sortedBy { it.position }
+                    .mapNotNull { mediaById[it.mediaId] }
+                CustomListWithItems(
+                    list = listEntity.toDomain(),
+                    items = orderedItems,
+                )
+            }
+        }
+    }
+
+    fun observeListWithItems(listId: Long): Flow<CustomListWithItems?> {
+        val dao = customListDao ?: return flowOf(null)
+        return combine(
+            dao.observeListById(listId),
+            dao.observeItemsForList(listId),
+            mediaItemDao.observeAll(),
+        ) { listEntity, listItems, mediaEntities ->
+            if (listEntity == null) return@combine null
+            val mediaById = mediaEntities.associateBy({ it.id }, { it.toDomain() })
+            val orderedItems = listItems
+                .sortedBy { it.position }
+                .mapNotNull { mediaById[it.mediaId] }
+            CustomListWithItems(
+                list = listEntity.toDomain(),
+                items = orderedItems,
+            )
+        }
+    }
+
+    fun observeListIdsForMedia(mediaId: String): Flow<Set<Long>> {
+        val dao = customListDao ?: return flowOf(emptySet())
+        return dao.observeListIdsForMedia(mediaId).map { it.toSet() }
+    }
+
+    suspend fun createList(
+        name: String,
+        description: String? = null,
+        isRanked: Boolean = false,
+    ): CustomList? {
+        val dao = customListDao ?: return null
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return null
+        val now = nowMillis()
+        val entity = CustomListEntity(
+            name = cleanName,
+            description = description?.trim()?.takeIf { it.isNotEmpty() },
+            isRanked = isRanked,
+            createdAtEpochMillis = now,
+            updatedAtEpochMillis = now,
+        )
+        val id = dao.insertList(entity)
+        return entity.copy(id = id).toDomain()
+    }
+
+    suspend fun updateList(
+        listId: Long,
+        name: String,
+        description: String?,
+        isRanked: Boolean,
+    ): CustomList? {
+        val dao = customListDao ?: return null
+        val existing = dao.getListById(listId) ?: return null
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return null
+        val updated = existing.copy(
+            name = cleanName,
+            description = description?.trim()?.takeIf { it.isNotEmpty() },
+            isRanked = isRanked,
+            updatedAtEpochMillis = nowMillis(),
+        )
+        dao.updateList(updated)
+        return updated.toDomain()
+    }
+
+    suspend fun deleteList(listId: Long) {
+        customListDao?.deleteListById(listId)
+    }
+
+    suspend fun toggleItemInList(
+        listId: Long,
+        detail: RemoteMediaDetail,
+    ): Boolean {
+        val dao = customListDao ?: return false
+        val listEntity = dao.getListById(listId) ?: return false
+        val now = nowMillis()
+        val existingMedia = resolveExisting(detail)
+        val targetMedia = existingMedia ?: detail.toNewMediaItem(status = WatchStatus.WATCHLIST, now = now).also {
+            mediaItemDao.upsert(it.toEntity())
+        }
+
+        val currentItems = dao.getItemsForList(listId)
+        val alreadyInList = currentItems.any { it.mediaId == targetMedia.id }
+        if (alreadyInList) {
+            dao.deleteListItem(listId, targetMedia.id)
+            reindexListItems(dao, listId)
+            dao.updateList(listEntity.copy(updatedAtEpochMillis = now))
+            return false
+        } else {
+            val nextPosition = (currentItems.maxOfOrNull { it.position } ?: -1) + 1
+            dao.upsertListItem(
+                CustomListItemEntity(
+                    listId = listId,
+                    mediaId = targetMedia.id,
+                    position = nextPosition,
+                    addedAtEpochMillis = now,
+                ),
+            )
+            dao.updateList(listEntity.copy(updatedAtEpochMillis = now))
+            return true
+        }
+    }
+
+    suspend fun removeItemFromList(listId: Long, mediaId: String) {
+        val dao = customListDao ?: return
+        val listEntity = dao.getListById(listId) ?: return
+        dao.deleteListItem(listId, mediaId)
+        reindexListItems(dao, listId)
+        dao.updateList(listEntity.copy(updatedAtEpochMillis = nowMillis()))
+    }
+
+    suspend fun moveListItem(listId: Long, mediaId: String, moveUp: Boolean) {
+        val dao = customListDao ?: return
+        val listEntity = dao.getListById(listId) ?: return
+        val items = dao.getItemsForList(listId).sortedBy { it.position }.toMutableList()
+        val index = items.indexOfFirst { it.mediaId == mediaId }
+        if (index < 0) return
+        val targetIndex = if (moveUp) index - 1 else index + 1
+        if (targetIndex !in items.indices) return
+
+        val moved = items.removeAt(index)
+        items.add(targetIndex, moved)
+        val updated = items.mapIndexed { idx, item -> item.copy(position = idx) }
+        dao.upsertListItems(updated)
+        dao.updateList(listEntity.copy(updatedAtEpochMillis = nowMillis()))
+    }
+
+    private suspend fun reindexListItems(dao: CustomListDao, listId: Long) {
+        val remaining = dao.getItemsForList(listId).sortedBy { it.position }
+        val reindexed = remaining.mapIndexed { idx, item -> item.copy(position = idx) }
+        if (reindexed.isNotEmpty()) {
+            dao.upsertListItems(reindexed)
+        }
+    }
 
     suspend fun setWatchStatus(detail: RemoteMediaDetail, status: WatchStatus): MediaItem {
         val now = nowMillis()
@@ -87,12 +256,18 @@ class LibraryRepository(
         } else {
             base.currentEpisode
         }
+        val finalWatchedEpisodes = if (shouldMarkCompleteEpisodes && base.watchedEpisodes.isNotEmpty() && base.seasonEpisodeCounts.isNotEmpty()) {
+            EpisodeProgressCalculator.allEpisodeKeys(base.seasonEpisodeCounts)
+        } else {
+            base.watchedEpisodes
+        }
 
         val updated = base.copy(
             watchStatus = status,
             watchedDateEpochDay = if (status == WatchStatus.WATCHED && base.watchedDateEpochDay == null) today else base.watchedDateEpochDay,
             currentSeason = finalSeason,
             currentEpisode = finalEpisode,
+            watchedEpisodes = finalWatchedEpisodes,
             updatedAtEpochMillis = now,
         )
         mediaItemDao.upsert(updated.toEntity())
@@ -204,10 +379,12 @@ class LibraryRepository(
         isRewatch: Boolean,
         isLiked: Boolean,
         note: String?,
+        tags: List<String> = emptyList(),
     ): MediaItem {
         val now = nowMillis()
         val snapped = snapHalfStar(rating)
         val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanTags = tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val existing = resolveExisting(detail)
 
         val base = existing ?: detail.toNewMediaItem(
@@ -227,6 +404,7 @@ class LibraryRepository(
                     isRewatch = isRewatch,
                     isLiked = isLiked,
                     note = cleanNote,
+                    tagsJson = encodeStringList(cleanTags),
                 ),
             )
         } else {
@@ -238,6 +416,7 @@ class LibraryRepository(
                     isRewatch = isRewatch,
                     isLiked = isLiked,
                     note = cleanNote,
+                    tagsJson = encodeStringList(cleanTags),
                     createdAtEpochMillis = now,
                 ),
             )
@@ -294,6 +473,7 @@ class LibraryRepository(
         val updated = existing.copy(
             currentSeason = safeSeason,
             currentEpisode = safeEpisode,
+            watchedEpisodes = emptySet(),
             watchStatus = nextStatus,
             watchedDateEpochDay = if (completed && existing.watchedDateEpochDay == null) today else existing.watchedDateEpochDay,
             updatedAtEpochMillis = now,
@@ -329,6 +509,108 @@ class LibraryRepository(
         )
     }
 
+    suspend fun toggleEpisodeWatched(
+        detail: RemoteMediaDetail,
+        season: Int,
+        episode: Int,
+    ): SeriesProgressUpdateResult? {
+        val now = nowMillis()
+        val existing = resolveExisting(detail) ?: detail.toNewMediaItem(
+            status = WatchStatus.WATCHING,
+            now = now,
+        ).also { mediaItemDao.upsert(it.toEntity()) }
+
+        val currentKeys = EpisodeProgressCalculator.effectiveWatchedEpisodeKeys(existing).toMutableSet()
+        val key = MediaItem.episodeKey(season, episode)
+        if (!currentKeys.add(key)) {
+            currentKeys.remove(key)
+        }
+        return applyWatchedEpisodeKeys(existing, currentKeys, now)
+    }
+
+    suspend fun markSeasonWatched(
+        detail: RemoteMediaDetail,
+        season: Int,
+        episodeNumbers: List<Int>,
+        markWatched: Boolean,
+    ): SeriesProgressUpdateResult? {
+        if (episodeNumbers.isEmpty()) return null
+        val now = nowMillis()
+        val existing = resolveExisting(detail) ?: detail.toNewMediaItem(
+            status = WatchStatus.WATCHING,
+            now = now,
+        ).also { mediaItemDao.upsert(it.toEntity()) }
+
+        val currentKeys = EpisodeProgressCalculator.effectiveWatchedEpisodeKeys(existing).toMutableSet()
+        val seasonKeys = episodeNumbers.filter { it > 0 }.map { MediaItem.episodeKey(season, it) }
+        if (markWatched) {
+            currentKeys.addAll(seasonKeys)
+        } else {
+            currentKeys.removeAll(seasonKeys.toSet())
+        }
+        return applyWatchedEpisodeKeys(existing, currentKeys, now)
+    }
+
+    private suspend fun applyWatchedEpisodeKeys(
+        existing: MediaItem,
+        nextKeys: Set<String>,
+        now: Long,
+    ): SeriesProgressUpdateResult {
+        val (cursorSeason, cursorEpisode) = EpisodeProgressCalculator.deriveCursorFromWatchedKeys(nextKeys)
+        val watchedCount = nextKeys.size
+        val effectiveTotal = if (existing.totalEpisodes > 0) {
+            existing.totalEpisodes
+        } else {
+            existing.seasonEpisodeCounts.filterKeys { it > 0 }.values.sum()
+        }
+        val completed = effectiveTotal > 0 && watchedCount >= effectiveTotal
+        val today = todayEpochDay()
+        val nextStatus = when {
+            completed -> WatchStatus.WATCHED
+            watchedCount > 0 -> WatchStatus.WATCHING
+            existing.watchStatus == WatchStatus.WATCHED || existing.watchStatus == WatchStatus.WATCHING -> WatchStatus.WATCHLIST
+            else -> existing.watchStatus
+        }
+
+        val updated = existing.copy(
+            currentSeason = cursorSeason,
+            currentEpisode = cursorEpisode,
+            watchedEpisodes = nextKeys,
+            watchStatus = nextStatus,
+            watchedDateEpochDay = if (completed && existing.watchedDateEpochDay == null) today else existing.watchedDateEpochDay,
+            updatedAtEpochMillis = now,
+        )
+        mediaItemDao.upsert(updated.toEntity())
+
+        var createdDiaryId: Long? = null
+        if (completed && existing.watchStatus != WatchStatus.WATCHED && diaryEntryDao.getByMediaId(existing.id).isEmpty()) {
+            createdDiaryId = diaryEntryDao.insert(
+                DiaryEntryEntity(
+                    mediaId = existing.id,
+                    watchedDateEpochDay = today,
+                    rating = updated.personalRating,
+                    isRewatch = false,
+                    isLiked = updated.isFavorite,
+                    note = updated.reviewText,
+                    createdAtEpochMillis = now,
+                ),
+            )
+        }
+
+        return SeriesProgressUpdateResult(
+            previousSnapshot = existing,
+            updatedItem = updated,
+            advanceResult = EpisodeAdvanceResult(
+                newSeason = cursorSeason,
+                newEpisode = cursorEpisode,
+                watchedEpisodesCount = watchedCount,
+                rolledOverSeason = cursorSeason > existing.currentSeason,
+                completedSeries = completed,
+            ),
+            createdDiaryEntryId = createdDiaryId,
+        )
+    }
+
     suspend fun advanceEpisode(mediaId: String): SeriesProgressUpdateResult? {
         val existing = mediaItemDao.getById(mediaId)?.toDomain() ?: return null
         val advance = EpisodeProgressCalculator.advanceOneEpisode(
@@ -341,9 +623,15 @@ class LibraryRepository(
         val now = nowMillis()
         val today = todayEpochDay()
         val nextStatus = if (advance.completedSeries) WatchStatus.WATCHED else WatchStatus.WATCHING
+        val nextWatchedEpisodes = if (existing.watchedEpisodes.isNotEmpty()) {
+            existing.watchedEpisodes + MediaItem.episodeKey(advance.newSeason, advance.newEpisode)
+        } else {
+            emptySet()
+        }
         val updated = existing.copy(
             currentSeason = advance.newSeason,
             currentEpisode = advance.newEpisode,
+            watchedEpisodes = nextWatchedEpisodes,
             watchStatus = nextStatus,
             watchedDateEpochDay = if (advance.completedSeries && existing.watchedDateEpochDay == null) today else existing.watchedDateEpochDay,
             updatedAtEpochMillis = now,
@@ -402,8 +690,12 @@ class LibraryRepository(
         preferredLanguage: String = detail.metadataLanguage,
     ): MediaItem? {
         val existing = resolveExisting(detail) ?: return null
-        val preventDowngrade = existing.metadataProvider == MediaItem.PROVIDER_TMDB &&
-            existing.metadataLanguage.equals(preferredLanguage, ignoreCase = true) &&
+        val isLocalizedRichExisting = existing.metadataProvider in setOf(
+            MediaItem.PROVIDER_TMDB,
+            MediaItem.PROVIDER_KINOPOISK,
+        ) && existing.metadataLanguage.equals(preferredLanguage, ignoreCase = true)
+
+        val preventDowngrade = isLocalizedRichExisting &&
             detail.metadataProvider == MediaItem.PROVIDER_CINEMETA &&
             !detail.metadataLanguage.equals(preferredLanguage, ignoreCase = true)
 
@@ -418,6 +710,7 @@ class LibraryRepository(
         mediaItemDao.updateMetadataOnly(
             id = existing.id,
             tmdbId = detail.tmdbId ?: existing.tmdbId,
+            kinopoiskId = detail.kinopoiskId ?: existing.kinopoiskId,
             title = if (preventDowngrade) existing.title else detail.title.ifBlank { existing.title },
             originalTitle = if (preventDowngrade) existing.originalTitle else detail.originalTitle ?: existing.originalTitle,
             year = detail.year ?: existing.year,
@@ -443,6 +736,8 @@ class LibraryRepository(
     }
 
     suspend fun clearAll() {
+        customListDao?.deleteAllListItems()
+        customListDao?.deleteAllLists()
         diaryEntryDao.deleteAll()
         mediaItemDao.deleteAll()
     }
@@ -452,6 +747,10 @@ class LibraryRepository(
         val tmdbId = detail.tmdbId
         if (tmdbId != null) {
             mediaItemDao.getByTmdbId(tmdbId, detail.mediaType.name)?.let { return it.toDomain() }
+        }
+        val kinopoiskId = detail.kinopoiskId
+        if (kinopoiskId != null) {
+            mediaItemDao.getByKinopoiskId(kinopoiskId, detail.mediaType.name)?.let { return it.toDomain() }
         }
         return null
     }
@@ -480,6 +779,7 @@ class LibraryRepository(
     private fun RemoteMediaDetail.toNewMediaItem(status: WatchStatus, now: Long): MediaItem = MediaItem(
         id = id,
         tmdbId = tmdbId,
+        kinopoiskId = kinopoiskId,
         mediaType = mediaType,
         title = title,
         originalTitle = originalTitle,

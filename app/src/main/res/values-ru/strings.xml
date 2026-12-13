@@ -24,6 +24,7 @@
     <string name="action_refresh">Обновить</string>
     <string name="action_back">Назад</string>
     <string name="action_confirm">Подтвердить</string>
+    <string name="action_edit">Изменить</string>
 
     <!-- Media types -->
     <string name="filter_all">Все</string>
@@ -58,8 +59,26 @@
     <string name="home_empty_subtitle">Ищите фильмы и сериалы, ставьте оценки с половинками звёзд, отмечайте серии и храните всё локально на устройстве.</string>
     <string name="home_explore_cta">Найти фильмы и сериалы</string>
     <string name="home_toggle_theme">Переключить тему</string>
+    <string name="home_stats_cta">Киноитоги и статистика</string>
+    <string name="home_stats_cta_sub">Часы просмотра, график по месяцам, топ жанров и режиссёров</string>
     <string name="snackbar_episode_rollover">Переход на Сезон %1$d, Серию %2$d</string>
     <string name="snackbar_series_completed">Сериал «%1$s» завершён!</string>
+
+    <!-- Year in Review / Stats screen -->
+    <string name="stats_title">Киноитоги</string>
+    <string name="stats_all_time">За всё время</string>
+    <string name="stats_watch_time">Время за экраном</string>
+    <string name="stats_hours_value">%1$d ч</string>
+    <string name="stats_hours_days_value">%1$d ч · %2$.1f дн.</string>
+    <string name="stats_titles_watched">Просмотрено</string>
+    <string name="stats_rewatches">Пересмотров</string>
+    <string name="stats_monthly_activity">Активность по месяцам</string>
+    <string name="stats_top_genres">Любимые жанры</string>
+    <string name="stats_top_directors">Топ режиссёров</string>
+    <string name="stats_top_actors">Частые актёры</string>
+    <string name="stats_top_decades">Любимые десятилетия</string>
+    <string name="stats_empty_title">За этот период пока нет просмотров</string>
+    <string name="stats_empty_hint">Отмечайте просмотренные фильмы и сериалы, чтобы увидеть статистику.</string>
 
     <!-- Discover / Search screen -->
     <string name="discover_search_hint">Поиск фильмов и сериалов…</string>
@@ -70,23 +89,44 @@
     <string name="discover_no_results">Ничего не найдено по запросу «%1$s»</string>
     <string name="discover_no_results_hint">Проверьте написание или попробуйте оригинальное название.</string>
     <string name="discover_offline_title">Не удалось загрузить каталог</string>
-    <string name="discover_offline_hint">Проверьте подключение к сети. Ваш локальный список по-прежнему доступен офлайн.</string>
-    <string name="discover_fallback_notice">TMDB недоступен, показаны результаты Cinemeta</string>
+    <string name="discover_offline_hint">Проверьте интернет. Если вы в РФ без VPN, добавьте бесплатный ключ Kinopoisk Unofficial в Настройках.</string>
+    <string name="discover_fallback_notice">Основной источник недоступен, показан резервный каталог</string>
 
     <!-- Library screen -->
     <string name="library_title">Мой список</string>
-    <string name="library_view_grid">Сетка постеров</string>
-    <string name="library_view_diary">Дневник просмотров</string>
+    <string name="library_view_grid">Сетка</string>
+    <string name="library_view_diary">Дневник</string>
+    <string name="library_view_lists">Списки</string>
+    <string name="library_search_hint">Поиск по названию, режиссёру, тегу…</string>
     <string name="library_sort">Сортировка</string>
     <string name="sort_recent">Недавно обновлённые</string>
     <string name="sort_rating">По моей оценке</string>
     <string name="sort_year">По году выхода</string>
     <string name="sort_title">По названию А–Я</string>
     <string name="library_rating_filter_chip">Оценка %1$s ★</string>
+    <string name="library_tag_filter_chip">#%1$s</string>
     <string name="library_empty_filtered">По выбранным фильтрам ничего нет</string>
     <string name="library_diary_empty">В дневнике пока нет записей</string>
     <string name="library_diary_empty_hint">Отметьте фильм просмотренным или напишите отзыв, чтобы начать вести дневник.</string>
     <string name="library_rewatch_badge">Пересмотр</string>
+
+    <!-- Custom Lists -->
+    <string name="lists_new">Новый список</string>
+    <string name="lists_empty_title">Своих списков пока нет</string>
+    <string name="lists_empty_hint">Собирайте подборки любимых фильмов, марафоны или нумерованные топы.</string>
+    <string name="lists_count_items">Тайтлов: %1$d</string>
+    <string name="lists_ranked_badge">Топ</string>
+    <string name="list_editor_create_title">Создать список</string>
+    <string name="list_editor_edit_title">Редактировать список</string>
+    <string name="list_editor_name">Название списка</string>
+    <string name="list_editor_desc">Описание (необязательно)</string>
+    <string name="list_editor_ranked">Нумерованный рейтинг (1, 2, 3…)</string>
+    <string name="list_detail_empty">В этом списке пока пусто. Откройте любой фильм или сериал и нажмите «В список».</string>
+    <string name="list_delete_confirm_title">Удалить список?</string>
+    <string name="list_delete_confirm_body">Удалить «%1$s»? Отслеживаемые фильмы останутся в библиотеке.</string>
+    <string name="list_move_up">Выше</string>
+    <string name="list_move_down">Ниже</string>
+    <string name="list_remove_item">Убрать из списка</string>
 
     <!-- Title Detail screen -->
     <string name="detail_personal_log">Ваша оценка и заметка</string>
@@ -95,6 +135,11 @@
     <string name="detail_clear_rating">Сбросить оценку</string>
     <string name="detail_favorite_add">В любимое</string>
     <string name="detail_favorite_remove">Убрать из любимого</string>
+    <string name="detail_add_to_list">В список</string>
+    <string name="detail_lists_sheet_title">Добавить в списки</string>
+    <string name="detail_share_card">Поделиться карточкой</string>
+    <string name="detail_share_chooser">Поделиться карточкой CineTrack</string>
+    <string name="detail_share_error">Не удалось создать карточку</string>
     <string name="detail_edit_log">Изменить запись</string>
     <string name="detail_write_review">Написать отзыв</string>
     <string name="detail_log_rewatch">+ Пересмотр</string>
@@ -105,6 +150,11 @@
     <string name="detail_season_label">Сезон %1$d</string>
     <string name="detail_season_episodes_count">%1$d сер.</string>
     <string name="detail_episode_label">Серия %1$d</string>
+    <string name="detail_episode_number_short">Э%1$d</string>
+    <string name="detail_episodes_list_show">Список серий</string>
+    <string name="detail_episodes_list_hide">Скрыть серии</string>
+    <string name="detail_mark_season_watched">Отметить весь сезон</string>
+    <string name="detail_clear_season_watched">Снять отметки сезона</string>
     <string name="detail_pick_season">Выберите сезон</string>
     <string name="detail_pick_episode">Выберите серию</string>
     <string name="detail_new_episodes_badge">Вышли новые серии</string>
@@ -112,6 +162,10 @@
     <string name="detail_about">Описание</string>
     <string name="detail_director">Режиссёр</string>
     <string name="detail_cast">В ролях</string>
+    <string name="detail_similar_titles">Похожие тайтлы</string>
+    <string name="detail_related_empty">Подходящих тайтлов не найдено</string>
+    <string name="detail_related_genre_title">Жанр: %1$s</string>
+    <string name="detail_related_person_title">Фильмография: %1$s</string>
     <string name="detail_runtime_min">%1$d мин</string>
     <string name="detail_show_more">Показать полностью</string>
     <string name="detail_show_less">Свернуть</string>
@@ -126,6 +180,12 @@
     <string name="log_sheet_date">Дата просмотра</string>
     <string name="log_sheet_rewatch">Это пересмотр</string>
     <string name="log_sheet_like">Любимое ♥</string>
+    <string name="log_sheet_tags_label">Теги (через запятую)</string>
+    <string name="log_sheet_tags_hint">IMAX, кинотеатр, с друзьями</string>
+    <string name="tag_preset_imax">IMAX</string>
+    <string name="tag_preset_cinema">Кинотеатр</string>
+    <string name="tag_preset_friends">С друзьями</string>
+    <string name="tag_preset_original">В оригинале</string>
     <string name="log_sheet_review_label">Отзыв или личная заметка</string>
     <string name="log_sheet_review_hint">Какие впечатления остались?</string>
     <string name="log_sheet_save">Сохранить запись</string>
@@ -152,12 +212,29 @@
     <string name="language_english">English</string>
     <string name="language_russian">Русский</string>
 
+    <string name="settings_provider_select">Источник каталога</string>
+    <string name="provider_auto">Авто</string>
+    <string name="provider_kinopoisk">Кинопоиск</string>
+    <string name="provider_tmdb">TMDB</string>
+    <string name="provider_cinemeta">Cinemeta</string>
     <string name="settings_provider_active">Активный источник</string>
     <string name="settings_provider_cinemeta">Cinemeta (встроен, без ключа)</string>
-    <string name="settings_provider_tmdb">TMDB + резервный Cinemeta</string>
+    <string name="settings_provider_tmdb">TMDB + резервный источник</string>
+    <string name="settings_provider_kinopoisk">Kinopoisk Unofficial (работает в РФ без VPN)</string>
+
+    <string name="settings_kp_key">API-ключ Kinopoisk Unofficial</string>
+    <string name="settings_kp_key_set">Сохранён локально (работает в РФ без VPN)</string>
+    <string name="settings_kp_key_empty">Бесплатный ключ (500 зап./день) для РФ без VPN</string>
+    <string name="settings_kp_dialog_title">Ключ Kinopoisk Unofficial</string>
+    <string name="settings_kp_dialog_desc">Получите бесплатный API-ключ на kinopoiskapiunofficial.tech (500 запросов/день). Хранится только на устройстве и никогда не попадает в JSON-бэкап.</string>
+    <string name="settings_kp_dialog_hint">X-API-KEY</string>
+    <string name="settings_kp_get_key">Получить ключ</string>
+    <string name="settings_kp_valid">Ключ Kinopoisk работает!</string>
+    <string name="settings_kp_invalid">Не удалось проверить ключ Kinopoisk. Проверьте ключ или сеть.</string>
+
     <string name="settings_tmdb_key">API-ключ TMDB (опционально)</string>
     <string name="settings_tmdb_key_set">Сохранён локально (не попадает в экспорт)</string>
-    <string name="settings_tmdb_key_empty">Укажите свой бесплатный ключ TMDB для русских описаний и постеров</string>
+    <string name="settings_tmdb_key_empty">Укажите свой бесплатный ключ TMDB для описаний и постеров</string>
     <string name="settings_tmdb_dialog_title">API-ключ TMDB</string>
     <string name="settings_tmdb_dialog_desc">Вставьте TMDB v3 API Key или v4 Read Access Token. Хранится только на устройстве и никогда не включается в JSON-бэкап.</string>
     <string name="settings_tmdb_dialog_hint">API-ключ или Bearer-токен</string>
@@ -171,9 +248,20 @@
     <string name="settings_copy_json">Копировать JSON в буфер</string>
     <string name="settings_import_file">Импорт JSON из файла</string>
     <string name="settings_import_clipboard">Восстановить JSON из буфера</string>
+    <string name="settings_import_letterboxd">Импорт CSV из Letterboxd</string>
+    <string name="settings_import_letterboxd_desc">Поддерживает watched.csv, ratings.csv, diary.csv и watchlist.csv</string>
     <string name="settings_clear_cache">Очистить кеш постеров</string>
     <string name="settings_reset_library">Очистить всю библиотеку</string>
-    <string name="settings_reset_library_desc">Удалить все отслеживаемые тайтлы и дневник</string>
+    <string name="settings_reset_library_desc">Удалить все отслеживаемые тайтлы, списки и дневник</string>
+
+    <string name="letterboxd_confirm_title">Импортировать из Letterboxd?</string>
+    <string name="letterboxd_confirm_body">Найдено фильмов: %1$d. Выберите статус для импорта в библиотеку.</string>
+    <string name="letterboxd_import_watched">Как просмотренные</string>
+    <string name="letterboxd_import_watchlist">В планы (Watchlist)</string>
+    <string name="letterboxd_import_success">Новых: %1$d, обновлено: %2$d, записей дневника: %3$d</string>
+    <string name="letterboxd_error_empty">CSV-файл пуст</string>
+    <string name="letterboxd_error_columns">Не найдены колонки Letterboxd (ожидается Name)</string>
+    <string name="letterboxd_error_no_rows">В CSV не найдено строк с фильмами</string>
 
     <string name="backup_exported_file">Резервная копия сохранена</string>
     <string name="backup_copied_clipboard">JSON скопирован в буфер обмена</string>
@@ -190,10 +278,10 @@
     <string name="backup_error_orphan_diary">Записи дневника ссылаются на отсутствующие тайтлы</string>
     <string name="settings_cache_cleared">Кеш постеров очищен</string>
     <string name="settings_reset_confirm_title">Очистить всю библиотеку?</string>
-    <string name="settings_reset_confirm_body">Все фильмы, сериалы, оценки, отзывы и записи дневника на этом устройстве будут удалены. Сначала сохраните JSON-бэкап, если данные нужны.</string>
+    <string name="settings_reset_confirm_body">Все фильмы, сериалы, списки, оценки, отзывы и записи дневника на этом устройстве будут удалены. Сначала сохраните JSON-бэкап, если данные нужны.</string>
     <string name="settings_library_reset_done">Библиотека очищена</string>
 
     <string name="settings_about_version">Версия %1$s</string>
     <string name="settings_about_license">Лицензия GNU GPL v3.0</string>
-    <string name="settings_about_attribution">Метаданные каталога предоставляются Cinemeta и опционально TMDB API. CineTrack не аффилирован с TMDB или Letterboxd.</string>
+    <string name="settings_about_attribution">Метаданные каталога предоставляются Cinemeta и опционально Kinopoisk Unofficial или TMDB API. CineTrack не аффилирован с Кинопоиском, TMDB или Letterboxd.</string>
 </resources>

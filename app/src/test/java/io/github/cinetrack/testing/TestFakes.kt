@@ -2,6 +2,7 @@ package io.github.cinetrack.testing
 
 import io.github.cinetrack.data.local.PreferencesStore
 import io.github.cinetrack.domain.AppLanguage
+import io.github.cinetrack.domain.CatalogProvider
 import io.github.cinetrack.domain.ThemeMode
 import io.github.cinetrack.domain.UserPreferences
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,14 @@ class FakePreferencesStore(
 
     override suspend fun setAppLanguage(language: AppLanguage) {
         state.value = state.value.copy(appLanguage = language)
+    }
+
+    override suspend fun setCatalogProvider(provider: CatalogProvider) {
+        state.value = state.value.copy(catalogProvider = provider)
+    }
+
+    override suspend fun setKinopoiskApiKey(apiKey: String) {
+        state.value = state.value.copy(kinopoiskApiKey = apiKey.trim())
     }
 
     override suspend fun setTmdbApiKey(apiKey: String) {

@@ -27,6 +27,63 @@ object EpisodeProgressCalculator {
         return priorEpisodes + clampedCurrent
     }
 
+    fun watchedEpisodesCount(item: MediaItem): Int {
+        if (item.watchedEpisodes.isNotEmpty()) {
+            return item.watchedEpisodes.size
+        }
+        return watchedEpisodesCount(
+            currentSeason = item.currentSeason,
+            currentEpisode = item.currentEpisode,
+            seasonEpisodeCounts = item.seasonEpisodeCounts,
+        )
+    }
+
+    fun effectiveWatchedEpisodeKeys(item: MediaItem): Set<String> {
+        if (item.watchedEpisodes.isNotEmpty()) {
+            return item.watchedEpisodes
+        }
+        val safeSeason = max(1, item.currentSeason)
+        val safeEpisode = max(0, item.currentEpisode)
+        val result = LinkedHashSet<String>()
+        if (item.seasonEpisodeCounts.isNotEmpty()) {
+            for ((season, count) in item.seasonEpisodeCounts.entries.sortedBy { it.key }) {
+                if (season <= 0 || count <= 0) continue
+                when {
+                    season < safeSeason -> {
+                        for (ep in 1..count) result.add(MediaItem.episodeKey(season, ep))
+                    }
+                    season == safeSeason -> {
+                        val limit = safeEpisode.coerceIn(0, count)
+                        for (ep in 1..limit) result.add(MediaItem.episodeKey(season, ep))
+                    }
+                }
+            }
+        } else if (safeEpisode > 0) {
+            for (ep in 1..safeEpisode) {
+                result.add(MediaItem.episodeKey(safeSeason, ep))
+            }
+        }
+        return result
+    }
+
+    fun deriveCursorFromWatchedKeys(keys: Set<String>): Pair<Int, Int> {
+        val highest = keys
+            .mapNotNull { MediaItem.parseEpisodeKey(it) }
+            .maxWithOrNull(compareBy<Pair<Int, Int>> { it.first }.thenBy { it.second })
+        return highest ?: (1 to 0)
+    }
+
+    fun allEpisodeKeys(seasonEpisodeCounts: Map<Int, Int>): Set<String> {
+        val result = LinkedHashSet<String>()
+        for ((season, count) in seasonEpisodeCounts.entries.sortedBy { it.key }) {
+            if (season <= 0 || count <= 0) continue
+            for (ep in 1..count) {
+                result.add(MediaItem.episodeKey(season, ep))
+            }
+        }
+        return result
+    }
+
     fun progressFraction(watchedCount: Int, totalEpisodes: Int): Float {
         if (totalEpisodes <= 0) return 0f
         return (watchedCount.toFloat() / totalEpisodes.toFloat()).coerceIn(0f, 1f)

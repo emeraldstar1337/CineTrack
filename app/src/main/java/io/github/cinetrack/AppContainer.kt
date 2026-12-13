@@ -10,8 +10,10 @@ import coil3.request.crossfade
 import io.github.cinetrack.data.local.BackupManager
 import io.github.cinetrack.data.local.CineTrackDatabase
 import io.github.cinetrack.data.local.DataStorePreferencesStore
+import io.github.cinetrack.data.local.LetterboxdCsvImporter
 import io.github.cinetrack.data.local.PreferencesStore
 import io.github.cinetrack.data.remote.CinemetaApi
+import io.github.cinetrack.data.remote.KinopoiskApi
 import io.github.cinetrack.data.remote.TmdbApi
 import io.github.cinetrack.data.repository.CatalogRepository
 import io.github.cinetrack.data.repository.LibraryRepository
@@ -47,9 +49,17 @@ class AppContainer(context: Context) {
     val libraryRepository: LibraryRepository = LibraryRepository(
         mediaItemDao = database.mediaItemDao(),
         diaryEntryDao = database.diaryEntryDao(),
+        customListDao = database.customListDao(),
     )
 
     val backupManager: BackupManager = BackupManager(
+        mediaItemDao = database.mediaItemDao(),
+        diaryEntryDao = database.diaryEntryDao(),
+        customListDao = database.customListDao(),
+        inTransaction = { block -> database.withTransaction { block() } },
+    )
+
+    val letterboxdCsvImporter: LetterboxdCsvImporter = LetterboxdCsvImporter(
         mediaItemDao = database.mediaItemDao(),
         diaryEntryDao = database.diaryEntryDao(),
         inTransaction = { block -> database.withTransaction { block() } },
@@ -57,11 +67,15 @@ class AppContainer(context: Context) {
 
     private val cinemetaApi = CinemetaApi(client = okHttpClient, json = json)
     private val tmdbApi = TmdbApi(client = okHttpClient, json = json)
+    private val kinopoiskApi = KinopoiskApi(client = okHttpClient, json = json)
 
     val catalogRepository: CatalogRepository = CatalogRepository(
         cinemetaSource = cinemetaApi,
         tmdbSource = tmdbApi,
+        kinopoiskSource = kinopoiskApi,
         apiKeyProvider = { preferencesStore.preferencesFlow.first().tmdbApiKey },
+        kinopoiskApiKeyProvider = { preferencesStore.preferencesFlow.first().kinopoiskApiKey },
+        catalogProviderSelector = { preferencesStore.preferencesFlow.first().catalogProvider },
         languageCodeProvider = { resolveActiveLanguageCode() },
     )
 

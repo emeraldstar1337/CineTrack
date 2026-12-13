@@ -1,9 +1,11 @@
 package io.github.cinetrack.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import io.github.cinetrack.domain.CustomList
 import io.github.cinetrack.domain.DiaryEntry
 import io.github.cinetrack.domain.MediaItem
 import io.github.cinetrack.domain.MediaType
@@ -15,11 +17,15 @@ private val entityJson = Json { ignoreUnknownKeys = true }
 
 @Entity(
     tableName = "media_items",
-    indices = [Index(value = ["tmdbId"])],
+    indices = [
+        Index(value = ["tmdbId"]),
+        Index(value = ["kinopoiskId"]),
+    ],
 )
 data class MediaItemEntity(
     @PrimaryKey val id: String,
     val tmdbId: Int? = null,
+    val kinopoiskId: Int? = null,
     val mediaType: String,
     val title: String,
     val originalTitle: String? = null,
@@ -44,6 +50,8 @@ data class MediaItemEntity(
     val totalSeasons: Int = 0,
     val totalEpisodes: Int = 0,
     val seasonEpisodeCountsJson: String = "{}",
+    @ColumnInfo(defaultValue = "'[]'")
+    val watchedEpisodesJson: String = "[]",
     val addedAtEpochMillis: Long = 0L,
     val updatedAtEpochMillis: Long = 0L,
 )
@@ -71,12 +79,55 @@ data class DiaryEntryEntity(
     val isRewatch: Boolean = false,
     val isLiked: Boolean = false,
     val note: String? = null,
+    @ColumnInfo(defaultValue = "'[]'")
+    val tagsJson: String = "[]",
     val createdAtEpochMillis: Long = 0L,
+)
+
+@Entity(tableName = "custom_lists")
+data class CustomListEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val name: String,
+    val description: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val isRanked: Boolean = false,
+    val createdAtEpochMillis: Long = 0L,
+    val updatedAtEpochMillis: Long = 0L,
+)
+
+@Entity(
+    tableName = "custom_list_items",
+    primaryKeys = ["listId", "mediaId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = CustomListEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["listId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = MediaItemEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["mediaId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["listId"]),
+        Index(value = ["mediaId"]),
+    ],
+)
+data class CustomListItemEntity(
+    val listId: Long,
+    val mediaId: String,
+    val position: Int,
+    val addedAtEpochMillis: Long = 0L,
 )
 
 fun MediaItemEntity.toDomain(): MediaItem = MediaItem(
     id = id,
     tmdbId = tmdbId,
+    kinopoiskId = kinopoiskId,
     mediaType = runCatching { MediaType.valueOf(mediaType) }.getOrDefault(MediaType.MOVIE),
     title = title,
     originalTitle = originalTitle,
@@ -105,6 +156,9 @@ fun MediaItemEntity.toDomain(): MediaItem = MediaItem(
             .mapNotNull { (k, v) -> k.toIntOrNull()?.let { it to v } }
             .toMap()
     }.getOrDefault(emptyMap()),
+    watchedEpisodes = runCatching {
+        entityJson.decodeFromString<List<String>>(watchedEpisodesJson).toSet()
+    }.getOrDefault(emptySet()),
     addedAtEpochMillis = addedAtEpochMillis,
     updatedAtEpochMillis = updatedAtEpochMillis,
 )
@@ -112,6 +166,7 @@ fun MediaItemEntity.toDomain(): MediaItem = MediaItem(
 fun MediaItem.toEntity(): MediaItemEntity = MediaItemEntity(
     id = id,
     tmdbId = tmdbId,
+    kinopoiskId = kinopoiskId,
     mediaType = mediaType.name,
     title = title,
     originalTitle = originalTitle,
@@ -136,6 +191,7 @@ fun MediaItem.toEntity(): MediaItemEntity = MediaItemEntity(
     totalSeasons = totalSeasons,
     totalEpisodes = totalEpisodes,
     seasonEpisodeCountsJson = entityJson.encodeToString(seasonEpisodeCounts.mapKeys { it.key.toString() }),
+    watchedEpisodesJson = entityJson.encodeToString(watchedEpisodes.sorted()),
     addedAtEpochMillis = addedAtEpochMillis,
     updatedAtEpochMillis = updatedAtEpochMillis,
 )
@@ -148,6 +204,7 @@ fun DiaryEntryEntity.toDomain(): DiaryEntry = DiaryEntry(
     isRewatch = isRewatch,
     isLiked = isLiked,
     note = note,
+    tags = runCatching { entityJson.decodeFromString<List<String>>(tagsJson) }.getOrDefault(emptyList()),
     createdAtEpochMillis = createdAtEpochMillis,
 )
 
@@ -159,7 +216,26 @@ fun DiaryEntry.toEntity(): DiaryEntryEntity = DiaryEntryEntity(
     isRewatch = isRewatch,
     isLiked = isLiked,
     note = note,
+    tagsJson = entityJson.encodeToString(tags),
     createdAtEpochMillis = createdAtEpochMillis,
+)
+
+fun CustomListEntity.toDomain(): CustomList = CustomList(
+    id = id,
+    name = name,
+    description = description,
+    isRanked = isRanked,
+    createdAtEpochMillis = createdAtEpochMillis,
+    updatedAtEpochMillis = updatedAtEpochMillis,
+)
+
+fun CustomList.toEntity(): CustomListEntity = CustomListEntity(
+    id = id,
+    name = name,
+    description = description,
+    isRanked = isRanked,
+    createdAtEpochMillis = createdAtEpochMillis,
+    updatedAtEpochMillis = updatedAtEpochMillis,
 )
 
 fun encodeStringList(items: List<String>): String = entityJson.encodeToString(items)

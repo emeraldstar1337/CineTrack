@@ -1,5 +1,7 @@
 package io.github.cinetrack.data.remote
 
+import io.github.cinetrack.domain.CreditPerson
+import io.github.cinetrack.domain.EpisodeInfo
 import io.github.cinetrack.domain.MediaItem
 import io.github.cinetrack.domain.MediaType
 import io.github.cinetrack.domain.RemoteCatalogItem
@@ -69,7 +71,14 @@ object CinemetaMapper {
         } else {
             emptyMap()
         }
+        val episodesBySeason = if (mediaType == MediaType.SERIES) {
+            extractEpisodesBySeason(dto.videos)
+        } else {
+            emptyMap()
+        }
         val totalEpisodes = seasonMap.values.sum()
+        val directorNames = parseDirectorNames(dto.director)
+        val castNames = dto.cast.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }.take(8)
 
         return RemoteMediaDetail(
             id = canonicalId,
@@ -82,13 +91,20 @@ object CinemetaMapper {
             posterUrl = poster,
             backdropUrl = backdrop,
             genres = (dto.genres ?: dto.genre).orEmpty().filter { it.isNotBlank() }.distinct(),
-            cast = dto.cast.orEmpty().filter { it.isNotBlank() }.take(8),
-            director = parseDirector(dto.director),
+            cast = castNames,
+            director = directorNames.joinToString(", ").takeIf { it.isNotEmpty() },
+            directorPeople = directorNames.map {
+                CreditPerson(name = it, role = "DIRECTOR", provider = MediaItem.PROVIDER_CINEMETA)
+            },
+            castPeople = castNames.map {
+                CreditPerson(name = it, provider = MediaItem.PROVIDER_CINEMETA)
+            },
             runtimeMinutes = parseRuntimeMinutes(dto.runtime),
             externalRating = dto.imdbRating?.trim()?.toDoubleOrNull()?.takeIf { it > 0.0 },
             totalSeasons = seasonMap.size,
             totalEpisodes = totalEpisodes,
             seasonEpisodeCounts = seasonMap,
+            episodesBySeason = episodesBySeason,
             metadataProvider = MediaItem.PROVIDER_CINEMETA,
             metadataLanguage = "en",
         )
@@ -110,6 +126,30 @@ object CinemetaMapper {
         return if (zeroSeasonVideos.isNotEmpty()) mapOf(1 to zeroSeasonVideos.size) else emptyMap()
     }
 
+    private fun extractEpisodesBySeason(videos: List<CinemetaVideoDto>): Map<Int, List<EpisodeInfo>> {
+        if (videos.isEmpty()) return emptyMap()
+        val positiveSeasonVideos = videos.filter { (it.season ?: 0) > 0 }
+        if (positiveSeasonVideos.isEmpty()) return emptyMap()
+
+        return positiveSeasonVideos
+            .groupBy { it.season!! }
+            .toSortedMap()
+            .mapValues { (season, list) ->
+                list.mapIndexedNotNull { idx, video ->
+                    val epNum = (video.episode ?: video.number ?: (idx + 1)).takeIf { it > 0 } ?: return@mapIndexedNotNull null
+                    EpisodeInfo(
+                        seasonNumber = season,
+                        episodeNumber = epNum,
+                        title = (video.title ?: video.name)?.trim()?.takeIf { it.isNotEmpty() },
+                        releaseDate = video.released?.take(10)?.takeIf { it.isNotBlank() },
+                    )
+                }
+                    .distinctBy { it.episodeNumber }
+                    .sortedBy { it.episodeNumber }
+            }
+            .filterValues { it.isNotEmpty() }
+    }
+
     private fun parseYear(releaseInfo: String?, yearElement: JsonElement?): Int? {
         val fromRelease = releaseInfo?.let { Regex("""\d{4}""").find(it)?.value?.toIntOrNull() }
         if (fromRelease != null) return fromRelease
@@ -117,14 +157,12 @@ object CinemetaMapper {
         return Regex("""\d{4}""").find(raw)?.value?.toIntOrNull()
     }
 
-    private fun parseDirector(element: JsonElement?): String? = when (element) {
-        is JsonPrimitive -> element.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+    private fun parseDirectorNames(element: JsonElement?): List<String> = when (element) {
+        is JsonPrimitive -> element.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let { listOf(it) }.orEmpty()
         is JsonArray -> element.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim() }
             .filter { it.isNotEmpty() }
             .take(2)
-            .joinToString(", ")
-            .takeIf { it.isNotEmpty() }
-        else -> null
+        else -> emptyList()
     }
 
     private fun parseRuntimeMinutes(runtime: String?): Int? {
@@ -175,13 +213,17 @@ class CinemetaApi(
 internal suspend fun OkHttpClient.fetchBody(
     url: String,
     bearerToken: String? = null,
+    headers: Map<String, String> = emptyMap(),
 ): String = suspendCancellableCoroutine { cont ->
     val requestBuilder = Request.Builder()
         .url(url)
-        .header("User-Agent", "CineTrack-Android/1.0")
+        .header("User-Agent", "CineTrack-Android/1.1")
         .header("Accept", "application/json")
     if (!bearerToken.isNullOrBlank()) {
         requestBuilder.header("Authorization", "Bearer $bearerToken")
+    }
+    headers.forEach { (key, value) ->
+        requestBuilder.header(key, value)
     }
     val call = newCall(requestBuilder.build())
     cont.invokeOnCancellation { call.cancel() }

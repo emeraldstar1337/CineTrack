@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.cinetrack.domain.AppLanguage
+import io.github.cinetrack.domain.CatalogProvider
 import io.github.cinetrack.domain.ThemeMode
 import io.github.cinetrack.domain.UserPreferences
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,8 @@ interface PreferencesStore {
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setDynamicColorEnabled(enabled: Boolean)
     suspend fun setAppLanguage(language: AppLanguage)
+    suspend fun setCatalogProvider(provider: CatalogProvider)
+    suspend fun setKinopoiskApiKey(apiKey: String)
     suspend fun setTmdbApiKey(apiKey: String)
     suspend fun addRecentSearch(query: String)
     suspend fun removeRecentSearch(query: String)
@@ -49,6 +52,10 @@ class DataStorePreferencesStore(
             appLanguage = prefs[KEY_APP_LANGUAGE]
                 ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
                 ?: AppLanguage.SYSTEM,
+            catalogProvider = prefs[KEY_CATALOG_PROVIDER]
+                ?.let { runCatching { CatalogProvider.valueOf(it) }.getOrNull() }
+                ?: CatalogProvider.AUTO,
+            kinopoiskApiKey = prefs[KEY_KINOPOISK_API_KEY].orEmpty(),
             tmdbApiKey = prefs[KEY_TMDB_API_KEY].orEmpty(),
             recentSearches = prefs[KEY_RECENT_SEARCHES]
                 ?.let { runCatching { json.decodeFromString<List<String>>(it) }.getOrNull() }
@@ -70,6 +77,14 @@ class DataStorePreferencesStore(
 
     override suspend fun setAppLanguage(language: AppLanguage) {
         dataStore.edit { it[KEY_APP_LANGUAGE] = language.name }
+    }
+
+    override suspend fun setCatalogProvider(provider: CatalogProvider) {
+        dataStore.edit { it[KEY_CATALOG_PROVIDER] = provider.name }
+    }
+
+    override suspend fun setKinopoiskApiKey(apiKey: String) {
+        dataStore.edit { it[KEY_KINOPOISK_API_KEY] = apiKey.trim() }
     }
 
     override suspend fun setTmdbApiKey(apiKey: String) {
@@ -109,6 +124,8 @@ class DataStorePreferencesStore(
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_enabled")
         private val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
+        private val KEY_CATALOG_PROVIDER = stringPreferencesKey("catalog_provider")
+        private val KEY_KINOPOISK_API_KEY = stringPreferencesKey("kinopoisk_api_key")
         private val KEY_TMDB_API_KEY = stringPreferencesKey("tmdb_api_key")
         private val KEY_RECENT_SEARCHES = stringPreferencesKey("recent_searches")
     }

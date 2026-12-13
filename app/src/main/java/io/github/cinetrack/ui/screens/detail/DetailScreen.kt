@@ -1,5 +1,6 @@
 package io.github.cinetrack.ui.screens.detail
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,21 +30,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -77,9 +86,11 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,6 +98,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -94,8 +106,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.cinetrack.R
+import io.github.cinetrack.domain.CreditPerson
+import io.github.cinetrack.domain.CustomListWithItems
 import io.github.cinetrack.domain.DiaryEntry
+import io.github.cinetrack.domain.MediaItem
 import io.github.cinetrack.domain.MediaType
+import io.github.cinetrack.domain.RemoteCatalogItem
 import io.github.cinetrack.domain.WatchStatus
 import io.github.cinetrack.ui.components.BackdropHeroArtwork
 import io.github.cinetrack.ui.components.CompactStarStrip
@@ -104,6 +120,9 @@ import io.github.cinetrack.ui.components.HalfStarRatingBar
 import io.github.cinetrack.ui.components.PosterArtwork
 import io.github.cinetrack.ui.components.WavyEpisodeProgress
 import io.github.cinetrack.ui.components.formatHalfStar
+import io.github.cinetrack.ui.screens.library.ListEditorDialog
+import io.github.cinetrack.ui.share.ShareCardGenerator
+import io.github.cinetrack.ui.share.ShareCardPayload
 import io.github.cinetrack.ui.theme.CineTrackEmphasizedType
 import io.github.cinetrack.ui.theme.CineTrackRadii
 import io.github.cinetrack.ui.theme.CineTrackShapeTokens
@@ -115,6 +134,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private data class LogEditorTarget(
     val entryId: Long?,
@@ -123,6 +143,7 @@ private data class LogEditorTarget(
     val initialIsRewatch: Boolean,
     val initialIsLiked: Boolean,
     val initialNote: String,
+    val initialTags: List<String>,
     val isRewatchFlow: Boolean,
 )
 
@@ -136,10 +157,13 @@ fun DetailScreen(
     viewModel: DetailViewModel,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
+    onOpenRemoteDetail: (RemoteCatalogItem) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val resources = LocalResources.current
     val platformLocale = LocalLocale.current.platformLocale
+    val scope = rememberCoroutineScope()
 
     val filmColorScheme = rememberMediaColorScheme(
         primaryArtworkUrl = state.detail?.posterUrl,
@@ -152,7 +176,10 @@ fun DetailScreen(
     var logEditorTarget by remember { mutableStateOf<LogEditorTarget?>(null) }
     var showSeasonPicker by remember { mutableStateOf(false) }
     var showEpisodePicker by remember { mutableStateOf(false) }
+    var showListsSheet by remember { mutableStateOf(false) }
+    var showCreateListDialog by remember { mutableStateOf(false) }
     var synopsisExpanded by rememberSaveable { mutableStateOf(false) }
+    var isSharingCard by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel, resources) {
         viewModel.events.collect { event ->
@@ -225,6 +252,7 @@ fun DetailScreen(
             val dateFormatter = remember(platformLocale) {
                 DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(platformLocale)
             }
+            val latestEntry = state.diaryEntries.firstOrNull()
 
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(
@@ -573,7 +601,6 @@ fun DetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                val latestEntry = state.diaryEntries.firstOrNull()
                                 FilledTonalButton(
                                     onClick = {
                                         logEditorTarget = LogEditorTarget(
@@ -585,6 +612,7 @@ fun DetailScreen(
                                             initialIsRewatch = latestEntry?.isRewatch ?: false,
                                             initialIsLiked = tracked?.isFavorite ?: (latestEntry?.isLiked == true),
                                             initialNote = latestEntry?.note ?: tracked?.reviewText.orEmpty(),
+                                            initialTags = latestEntry?.tags.orEmpty(),
                                             isRewatchFlow = false,
                                         )
                                     },
@@ -611,6 +639,7 @@ fun DetailScreen(
                                                 initialIsRewatch = true,
                                                 initialIsLiked = tracked?.isFavorite == true,
                                                 initialNote = "",
+                                                initialTags = emptyList(),
                                                 isRewatchFlow = true,
                                             )
                                         },
@@ -646,6 +675,7 @@ fun DetailScreen(
                                                         initialIsRewatch = entry.isRewatch,
                                                         initialIsLiked = entry.isLiked,
                                                         initialNote = entry.note.orEmpty(),
+                                                        initialTags = entry.tags,
                                                         isRewatchFlow = false,
                                                     )
                                                 },
@@ -701,6 +731,26 @@ fun DetailScreen(
                                                         overflow = TextOverflow.Ellipsis,
                                                     )
                                                 }
+                                                if (entry.tags.isNotEmpty()) {
+                                                    FlowRow(
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                    ) {
+                                                        entry.tags.forEach { tag ->
+                                                            Surface(
+                                                                shape = RoundedCornerShape(6.dp),
+                                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                            ) {
+                                                                Text(
+                                                                    text = "#$tag",
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MaterialTheme.colorScheme.primary,
+                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -717,6 +767,9 @@ fun DetailScreen(
                             onPickEpisode = { showEpisodePicker = true },
                             onAdvance = viewModel::advanceEpisode,
                             onResumeWatching = { viewModel.setWatchStatus(WatchStatus.WATCHING) },
+                            onLoadSeasonEpisodes = viewModel::loadSeasonEpisodesIfNeeded,
+                            onToggleEpisodeWatched = viewModel::toggleEpisodeWatched,
+                            onMarkSeasonWatched = viewModel::markSeasonWatched,
                         )
                     }
 
@@ -763,14 +816,23 @@ fun DetailScreen(
                         ) {
                             detail.genres.forEach { genre ->
                                 SuggestionChip(
-                                    onClick = {},
+                                    onClick = { viewModel.openGenreLookup(genre) },
                                     label = { Text(genre) },
                                 )
                             }
                         }
                     }
 
-                    if (!detail.director.isNullOrBlank() || detail.cast.isNotEmpty()) {
+                    val directorPeople = detail.directorPeople.ifEmpty {
+                        detail.director?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+                            ?.map { CreditPerson(name = it, role = "DIRECTOR", provider = detail.metadataProvider) }
+                            .orEmpty()
+                    }
+                    val castPeople = detail.castPeople.ifEmpty {
+                        detail.cast.map { CreditPerson(name = it, provider = detail.metadataProvider) }
+                    }
+
+                    if (directorPeople.isNotEmpty() || castPeople.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(14.dp))
                         Surface(
                             shape = CineTrackShapeTokens.CardContainer,
@@ -781,28 +843,185 @@ fun DetailScreen(
                         ) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                if (!detail.director.isNullOrBlank()) {
+                                if (directorPeople.isNotEmpty()) {
                                     Text(
-                                        text = "${stringResource(R.string.detail_director)}: ${detail.director}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                if (detail.cast.isNotEmpty()) {
-                                    Text(
-                                        text = "${stringResource(R.string.detail_cast)}: ${detail.cast.joinToString(", ")}",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        text = stringResource(R.string.detail_director),
+                                        style = CineTrackEmphasizedType.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        directorPeople.forEach { person ->
+                                            SuggestionChip(
+                                                onClick = { viewModel.openPersonLookup(person) },
+                                                label = { Text(person.name) },
+                                            )
+                                        }
+                                    }
                                 }
+                                if (castPeople.isNotEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.detail_cast),
+                                        style = CineTrackEmphasizedType.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        castPeople.forEach { person ->
+                                            SuggestionChip(
+                                                onClick = { viewModel.openPersonLookup(person) },
+                                                label = { Text(person.name) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (detail.similarItems.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Text(
+                            text = stringResource(R.string.detail_similar_titles),
+                            style = CineTrackEmphasizedType.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(
+                                items = detail.similarItems,
+                                key = { "sim_${it.id}" },
+                            ) { similar ->
+                                SimilarPosterTile(
+                                    item = similar,
+                                    onClick = { onOpenRemoteDetail(similar) },
+                                )
                             }
                         }
                     }
                 }
 
+                // Floating top bar controls
                 FloatingBackButton(onBack = onBack, modifier = Modifier.align(Alignment.TopStart))
+
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val inAnyList = state.memberListIds.isNotEmpty()
+                    FilledTonalIconButton(
+                        onClick = { showListsSheet = true },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (inAnyList) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+                            },
+                            contentColor = if (inAnyList) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        ),
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (inAnyList) {
+                                Icons.AutoMirrored.Rounded.PlaylistAddCheck
+                            } else {
+                                Icons.AutoMirrored.Rounded.PlaylistAdd
+                            },
+                            contentDescription = stringResource(R.string.detail_add_to_list),
+                        )
+                    }
+
+                    FilledTonalIconButton(
+                        onClick = {
+                            if (isSharingCard) return@FilledTonalIconButton
+                            isSharingCard = true
+                            val statusText = when (tracked?.watchStatus) {
+                                WatchStatus.WATCHED -> resources.getString(R.string.status_watched)
+                                WatchStatus.WATCHING -> resources.getString(R.string.status_watching)
+                                WatchStatus.WATCHLIST -> resources.getString(R.string.status_watchlist)
+                                WatchStatus.DROPPED -> resources.getString(R.string.status_dropped)
+                                null -> null
+                            }
+                            val payload = ShareCardPayload(
+                                title = detail.title,
+                                year = detail.year,
+                                director = detail.director,
+                                posterUrl = detail.posterUrl,
+                                personalRating = tracked?.personalRating,
+                                isFavorite = tracked?.isFavorite == true,
+                                reviewText = tracked?.reviewText ?: latestEntry?.note,
+                                watchedDateEpochDay = tracked?.watchedDateEpochDay ?: latestEntry?.watchedDateEpochDay,
+                                tags = latestEntry?.tags.orEmpty(),
+                                statusLabel = statusText,
+                                profileName = state.profileName.ifBlank { null },
+                            )
+                            val chooserTitle = resources.getString(R.string.detail_share_chooser)
+                            scope.launch {
+                                val result = runCatching {
+                                    ShareCardGenerator.createShareUri(
+                                        context = context,
+                                        payload = payload,
+                                        colorScheme = filmColorScheme,
+                                    )
+                                }
+                                isSharingCard = false
+                                result.fold(
+                                    onSuccess = { uri ->
+                                        val caption = buildString {
+                                            append(detail.title)
+                                            detail.year?.let { append(" ($it)") }
+                                            tracked?.personalRating?.let { append(" · ${formatHalfStar(it)}/5 ★") }
+                                        }
+                                        ShareCardGenerator.launchShareSheet(
+                                            context = context,
+                                            imageUri = uri,
+                                            chooserTitle = chooserTitle,
+                                            caption = caption,
+                                        )
+                                    },
+                                    onFailure = {
+                                        snackbarHostState.showSnackbar(resources.getString(R.string.detail_share_error))
+                                    },
+                                )
+                            }
+                        },
+                        enabled = !isSharingCard,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        if (isSharingCard) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = stringResource(R.string.detail_share_card),
+                            )
+                        }
+                    }
+                }
             }
 
             logEditorTarget?.let { target ->
@@ -810,7 +1029,7 @@ fun DetailScreen(
                     target = target,
                     favoriteIconTint = favoriteColors.iconTint,
                     onDismiss = { logEditorTarget = null },
-                    onSave = { dateDay, rating, isRewatch, isLiked, note ->
+                    onSave = { dateDay, rating, isRewatch, isLiked, note, tags ->
                         viewModel.saveLog(
                             entryId = target.entryId,
                             watchedDateEpochDay = dateDay,
@@ -818,6 +1037,7 @@ fun DetailScreen(
                             isRewatch = isRewatch,
                             isLiked = isLiked,
                             note = note,
+                            tags = tags,
                         )
                         logEditorTarget = null
                     },
@@ -827,6 +1047,44 @@ fun DetailScreen(
                             logEditorTarget = null
                         }
                     },
+                )
+            }
+
+            if (showListsSheet) {
+                AddToListsBottomSheet(
+                    lists = state.allCustomLists,
+                    memberIds = state.memberListIds,
+                    onToggleList = viewModel::toggleInList,
+                    onCreateNew = {
+                        showListsSheet = false
+                        showCreateListDialog = true
+                    },
+                    onDismiss = { showListsSheet = false },
+                )
+            }
+
+            if (showCreateListDialog) {
+                ListEditorDialog(
+                    title = stringResource(R.string.list_editor_create_title),
+                    initialName = "",
+                    initialDescription = "",
+                    initialIsRanked = false,
+                    onDismiss = { showCreateListDialog = false },
+                    onSave = { name, desc, ranked ->
+                        viewModel.createListAndAddCurrent(name, desc, ranked)
+                        showCreateListDialog = false
+                    },
+                )
+            }
+
+            state.relatedLookup?.let { lookup ->
+                RelatedTitlesBottomSheet(
+                    lookup = lookup,
+                    onSelect = { item ->
+                        viewModel.dismissRelatedLookup()
+                        onOpenRemoteDetail(item)
+                    },
+                    onDismiss = viewModel::dismissRelatedLookup,
                 )
             }
 
@@ -945,6 +1203,190 @@ fun DetailScreen(
 }
 
 @Composable
+private fun SimilarPosterTile(
+    item: RemoteCatalogItem,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(108.dp)
+            .clip(CineTrackShapeTokens.PosterTileTouch)
+            .clickable(onClick = onClick)
+            .padding(bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        PosterArtwork(
+            posterUrl = item.posterUrl,
+            title = item.title,
+            mediaType = item.mediaType,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = item.title,
+            style = CineTrackEmphasizedType.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddToListsBottomSheet(
+    lists: List<CustomListWithItems>,
+    memberIds: Set<Long>,
+    onToggleList: (Long) -> Unit,
+    onCreateNew: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = CineTrackShapeTokens.SheetTop,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 24.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.detail_lists_sheet_title),
+                    style = CineTrackEmphasizedType.titleLarge,
+                )
+                TextButton(onClick = onCreateNew) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.lists_new))
+                }
+            }
+
+            if (lists.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.lists_empty_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                )
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                    items(lists, key = { it.list.id }) { entry ->
+                        val checked = entry.list.id in memberIds
+                        ListItem(
+                            headlineContent = { Text(entry.list.name) },
+                            supportingContent = {
+                                Text(stringResource(R.string.lists_count_items, entry.items.size))
+                            },
+                            trailingContent = {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { onToggleList(entry.list.id) },
+                                )
+                            },
+                            modifier = Modifier.clickable { onToggleList(entry.list.id) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RelatedTitlesBottomSheet(
+    lookup: RelatedLookupState,
+    onSelect: (RemoteCatalogItem) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = CineTrackShapeTokens.SheetTop,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 28.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    if (lookup.isGenre) R.string.detail_related_genre_title else R.string.detail_related_person_title,
+                    lookup.title,
+                ),
+                style = CineTrackEmphasizedType.titleLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+
+            when {
+                lookup.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ExpressiveLoadingSpinner()
+                    }
+                }
+                lookup.items.isEmpty() -> {
+                    Text(
+                        text = stringResource(R.string.detail_related_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    ) {
+                        items(lookup.items, key = { "rel_${it.id}" }) { item ->
+                            ListItem(
+                                leadingContent = {
+                                    PosterArtwork(
+                                        posterUrl = item.posterUrl,
+                                        title = item.title,
+                                        mediaType = item.mediaType,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.width(42.dp),
+                                    )
+                                },
+                                headlineContent = {
+                                    Text(
+                                        text = item.title,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                supportingContent = {
+                                    val meta = buildList {
+                                        item.year?.let { add(it.toString()) }
+                                        item.externalRating?.let { add("★ ${String.format(Locale.US, "%.1f", it)}") }
+                                    }.joinToString("  ·  ")
+                                    if (meta.isNotEmpty()) {
+                                        Text(meta)
+                                    }
+                                },
+                                modifier = Modifier.clickable { onSelect(item) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun FloatingBackButton(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -974,6 +1416,9 @@ private fun EpisodeProgressCard(
     onPickEpisode: () -> Unit,
     onAdvance: () -> Unit,
     onResumeWatching: () -> Unit,
+    onLoadSeasonEpisodes: (Int) -> Unit,
+    onToggleEpisodeWatched: (Int, Int) -> Unit,
+    onMarkSeasonWatched: (Int, Boolean) -> Unit,
 ) {
     val tracked = state.trackedItem
     val currentSeason = tracked?.currentSeason ?: 1
@@ -981,6 +1426,24 @@ private fun EpisodeProgressCard(
     val watchedCount = state.watchedEpisodesCount
     val totalEpisodes = state.totalEpisodes
     val pct = (state.progressFraction * 100f).toInt()
+
+    var checklistExpanded by rememberSaveable { mutableStateOf(false) }
+    var activeChecklistSeason by rememberSaveable(currentSeason) { mutableIntStateOf(currentSeason) }
+    val seasonNumbers = remember(state.seasonEpisodeMap, state.detail?.totalSeasons) {
+        val fromMap = state.seasonEpisodeMap.keys.filter { it > 0 }.sorted()
+        if (fromMap.isNotEmpty()) {
+            fromMap
+        } else {
+            val count = (state.detail?.totalSeasons ?: 0).coerceAtLeast(1)
+            (1..count).toList()
+        }
+    }
+
+    LaunchedEffect(checklistExpanded, activeChecklistSeason) {
+        if (checklistExpanded) {
+            onLoadSeasonEpisodes(activeChecklistSeason)
+        }
+    }
 
     Surface(
         shape = CineTrackShapeTokens.CardContainer,
@@ -1085,6 +1548,145 @@ private fun EpisodeProgressCard(
             if (totalEpisodes > 0) {
                 WavyEpisodeProgress(progress = state.progressFraction)
             }
+
+            if (totalEpisodes > 0 || state.seasonEpisodeMap.isNotEmpty()) {
+                TextButton(
+                    onClick = { checklistExpanded = !checklistExpanded },
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Checklist,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(
+                            if (checklistExpanded) R.string.detail_episodes_list_hide else R.string.detail_episodes_list_show,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = if (checklistExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                    )
+                }
+
+                AnimatedVisibility(visible = checklistExpanded) {
+                    val watchedKeys = state.effectiveWatchedEpisodeKeys
+                    val seasonEpisodes = state.episodesForSeason(activeChecklistSeason)
+                    val allSeasonWatched = seasonEpisodes.isNotEmpty() &&
+                        seasonEpisodes.all { MediaItem.episodeKey(activeChecklistSeason, it.episodeNumber) in watchedKeys }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (seasonNumbers.size > 1) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(seasonNumbers, key = { "chk_s_$it" }) { season ->
+                                    FilterChip(
+                                        selected = activeChecklistSeason == season,
+                                        onClick = { activeChecklistSeason = season },
+                                        label = { Text(stringResource(R.string.detail_season_label, season)) },
+                                    )
+                                }
+                            }
+                        }
+
+                        if (seasonEpisodes.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        onMarkSeasonWatched(activeChecklistSeason, !allSeasonWatched)
+                                    },
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            if (allSeasonWatched) {
+                                                R.string.detail_clear_season_watched
+                                            } else {
+                                                R.string.detail_mark_season_watched
+                                            },
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+
+                        if (activeChecklistSeason in state.loadingSeasons && seasonEpisodes.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                seasonEpisodes.forEach { ep ->
+                                    val checked = MediaItem.episodeKey(activeChecklistSeason, ep.episodeNumber) in watchedKeys
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (checked) {
+                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                onToggleEpisodeWatched(activeChecklistSeason, ep.episodeNumber)
+                                            },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Checkbox(
+                                                checked = checked,
+                                                onCheckedChange = {
+                                                    onToggleEpisodeWatched(activeChecklistSeason, ep.episodeNumber)
+                                                },
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.detail_episode_number_short, ep.episodeNumber),
+                                                style = CineTrackEmphasizedType.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = ep.title ?: stringResource(R.string.detail_episode_label, ep.episodeNumber),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                if (!ep.releaseDate.isNullOrBlank()) {
+                                                    Text(
+                                                        text = ep.releaseDate,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1095,7 +1697,14 @@ private fun LogEditorBottomSheet(
     target: LogEditorTarget,
     favoriteIconTint: androidx.compose.ui.graphics.Color,
     onDismiss: () -> Unit,
-    onSave: (watchedDateEpochDay: Long, rating: Float?, isRewatch: Boolean, isLiked: Boolean, note: String?) -> Unit,
+    onSave: (
+        watchedDateEpochDay: Long,
+        rating: Float?,
+        isRewatch: Boolean,
+        isLiked: Boolean,
+        note: String?,
+        tags: List<String>,
+    ) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1105,11 +1714,19 @@ private fun LogEditorBottomSheet(
     var isRewatch by remember(target) { mutableStateOf(target.initialIsRewatch) }
     var isLiked by remember(target) { mutableStateOf(target.initialIsLiked) }
     var note by remember(target) { mutableStateOf(target.initialNote) }
+    var tagsInput by remember(target) { mutableStateOf(target.initialTags.joinToString(", ")) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val dateFormatter = remember(platformLocale) {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(platformLocale)
     }
+
+    val presetTags = listOf(
+        stringResource(R.string.tag_preset_imax),
+        stringResource(R.string.tag_preset_cinema),
+        stringResource(R.string.tag_preset_friends),
+        stringResource(R.string.tag_preset_original),
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1208,6 +1825,39 @@ private fun LogEditorBottomSheet(
             }
 
             OutlinedTextField(
+                value = tagsInput,
+                onValueChange = { tagsInput = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.log_sheet_tags_label)) },
+                placeholder = { Text(stringResource(R.string.log_sheet_tags_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            val parsedTags = remember(tagsInput) {
+                tagsInput.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                presetTags.forEach { preset ->
+                    val active = parsedTags.any { it.equals(preset, ignoreCase = true) }
+                    FilterChip(
+                        selected = active,
+                        onClick = {
+                            val updated = if (active) {
+                                parsedTags.filterNot { it.equals(preset, ignoreCase = true) }
+                            } else {
+                                parsedTags + preset
+                            }
+                            tagsInput = updated.joinToString(", ")
+                        },
+                        label = { Text("#$preset") },
+                    )
+                }
+            }
+
+            OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
                 label = { Text(stringResource(R.string.log_sheet_review_label)) },
@@ -1242,7 +1892,7 @@ private fun LogEditorBottomSheet(
 
                 Button(
                     onClick = {
-                        onSave(dateEpochDay, rating, isRewatch, isLiked, note)
+                        onSave(dateEpochDay, rating, isRewatch, isLiked, note, parsedTags)
                     },
                 ) {
                     Text(

@@ -1,7 +1,12 @@
 package io.github.cinetrack.data.repository
 
+import io.github.cinetrack.data.remote.KinopoiskMetadataSource
 import io.github.cinetrack.data.remote.MetadataDataSource
 import io.github.cinetrack.data.remote.TmdbMetadataSource
+import io.github.cinetrack.domain.CatalogProvider
+import io.github.cinetrack.domain.CreditPerson
+import io.github.cinetrack.domain.EpisodeInfo
+import io.github.cinetrack.domain.MediaItem
 import io.github.cinetrack.domain.MediaType
 import io.github.cinetrack.domain.RemoteCatalogItem
 import io.github.cinetrack.domain.RemoteMediaDetail
@@ -24,26 +29,89 @@ class CatalogRepository(
     private val tmdbSource: TmdbMetadataSource,
     private val apiKeyProvider: suspend () -> String,
     private val languageCodeProvider: suspend () -> String,
+    private val kinopoiskSource: KinopoiskMetadataSource? = null,
+    private val kinopoiskApiKeyProvider: suspend () -> String = { "" },
+    private val catalogProviderSelector: suspend () -> CatalogProvider = { CatalogProvider.AUTO },
 ) {
 
-    suspend fun getPopular(type: MediaType): CatalogResult<List<RemoteCatalogItem>> {
-        val apiKey = apiKeyProvider().trim()
+    private enum class ResolvedProvider {
+        KINOPOISK,
+        TMDB,
+        CINEMETA,
+    }
+
+    private suspend fun providerChain(
+        idHint: String? = null,
+        hasCachedKpId: Boolean = false,
+        hasCachedTmdbId: Boolean = false,
+    ): Triple<List<ResolvedProvider>, Pair<String, String>, String> {
+        val kpKey = kinopoiskApiKeyProvider().trim()
+        val tmdbKey = apiKeyProvider().trim()
+        val selected = catalogProviderSelector()
         val lang = languageCodeProvider()
-        if (apiKey.isNotEmpty()) {
-            val tmdbResult = runCatching { tmdbSource.getPopular(type, apiKey, lang) }
-            if (tmdbResult.isSuccess) {
-                return CatalogResult.Success(data = tmdbResult.getOrThrow(), usedFallback = false)
-            }
-            val fallback = runCatching { cinemetaSource.getPopular(type) }
-            return fallback.fold(
-                onSuccess = { CatalogResult.Success(data = it, usedFallback = true) },
-                onFailure = { CatalogResult.Error(it.message ?: "Network error") },
-            )
+
+        val availableKp = kinopoiskSource != null && kpKey.isNotEmpty()
+        val availableTmdb = tmdbKey.isNotEmpty()
+
+        val ordered = LinkedHashSet<ResolvedProvider>()
+
+        // Honor provider-specific ID prefixes first if that provider has a key configured
+        if ((idHint?.startsWith("kp:") == true || hasCachedKpId) && availableKp) {
+            ordered.add(ResolvedProvider.KINOPOISK)
         }
-        return runCatching { cinemetaSource.getPopular(type) }.fold(
-            onSuccess = { CatalogResult.Success(data = it, usedFallback = false) },
-            onFailure = { CatalogResult.Error(it.message ?: "Network error") },
-        )
+        if ((idHint?.startsWith("tmdb:") == true || hasCachedTmdbId) && availableTmdb) {
+            ordered.add(ResolvedProvider.TMDB)
+        }
+
+        when (selected) {
+            CatalogProvider.KINOPOISK -> {
+                if (availableKp) ordered.add(ResolvedProvider.KINOPOISK)
+                if (availableTmdb) ordered.add(ResolvedProvider.TMDB)
+                ordered.add(ResolvedProvider.CINEMETA)
+            }
+            CatalogProvider.TMDB -> {
+                if (availableTmdb) ordered.add(ResolvedProvider.TMDB)
+                if (availableKp) ordered.add(ResolvedProvider.KINOPOISK)
+                ordered.add(ResolvedProvider.CINEMETA)
+            }
+            CatalogProvider.CINEMETA -> {
+                ordered.add(ResolvedProvider.CINEMETA)
+                if (availableKp) ordered.add(ResolvedProvider.KINOPOISK)
+                if (availableTmdb) ordered.add(ResolvedProvider.TMDB)
+            }
+            CatalogProvider.AUTO -> {
+                if (availableKp) ordered.add(ResolvedProvider.KINOPOISK)
+                if (availableTmdb) ordered.add(ResolvedProvider.TMDB)
+                ordered.add(ResolvedProvider.CINEMETA)
+            }
+        }
+
+        return Triple(ordered.toList(), kpKey to tmdbKey, lang)
+    }
+
+    suspend fun getPopular(type: MediaType): CatalogResult<List<RemoteCatalogItem>> {
+        val (chain, keys, lang) = providerChain()
+        val (kpKey, tmdbKey) = keys
+        var lastError: String? = null
+
+        chain.forEachIndexed { index, provider ->
+            val attempt = when (provider) {
+                ResolvedProvider.KINOPOISK -> runCatching {
+                    kinopoiskSource!!.getPopular(type, kpKey, lang)
+                }
+                ResolvedProvider.TMDB -> runCatching {
+                    tmdbSource.getPopular(type, tmdbKey, lang)
+                }
+                ResolvedProvider.CINEMETA -> runCatching {
+                    cinemetaSource.getPopular(type)
+                }
+            }
+            if (attempt.isSuccess) {
+                return CatalogResult.Success(data = attempt.getOrThrow(), usedFallback = index > 0)
+            }
+            lastError = attempt.exceptionOrNull()?.message
+        }
+        return CatalogResult.Error(lastError ?: "Network error")
     }
 
     suspend fun search(
@@ -53,69 +121,171 @@ class CatalogRepository(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return CatalogResult.Success(emptyList())
 
-        val apiKey = apiKeyProvider().trim()
-        val lang = languageCodeProvider()
+        val (chain, keys, lang) = providerChain()
+        val (kpKey, tmdbKey) = keys
         val types = if (typeFilter != null) listOf(typeFilter) else listOf(MediaType.MOVIE, MediaType.SERIES)
+        var lastError: String? = null
 
-        if (apiKey.isNotEmpty()) {
-            val tmdbAttempt = runCatching {
-                searchTypesConcurrently(types) { type -> tmdbSource.search(type, trimmed, apiKey, lang) }
+        chain.forEachIndexed { index, provider ->
+            val attempt = when (provider) {
+                ResolvedProvider.KINOPOISK -> runCatching {
+                    kinopoiskSource!!.search(typeFilter, trimmed, kpKey, lang)
+                }
+                ResolvedProvider.TMDB -> runCatching {
+                    searchTypesConcurrently(types) { type -> tmdbSource.search(type, trimmed, tmdbKey, lang) }
+                }
+                ResolvedProvider.CINEMETA -> runCatching {
+                    searchTypesConcurrently(types) { type -> cinemetaSource.search(type, trimmed) }
+                }
             }
-            if (tmdbAttempt.isSuccess) {
-                return CatalogResult.Success(data = tmdbAttempt.getOrThrow(), usedFallback = false)
+            if (attempt.isSuccess) {
+                return CatalogResult.Success(data = attempt.getOrThrow(), usedFallback = index > 0)
             }
-            val fallback = runCatching {
-                searchTypesConcurrently(types) { type -> cinemetaSource.search(type, trimmed) }
-            }
-            return fallback.fold(
-                onSuccess = { CatalogResult.Success(data = it, usedFallback = true) },
-                onFailure = { CatalogResult.Error(it.message ?: "Network error") },
-            )
+            lastError = attempt.exceptionOrNull()?.message
         }
-
-        return runCatching {
-            searchTypesConcurrently(types) { type -> cinemetaSource.search(type, trimmed) }
-        }.fold(
-            onSuccess = { CatalogResult.Success(data = it, usedFallback = false) },
-            onFailure = { CatalogResult.Error(it.message ?: "Network error") },
-        )
+        return CatalogResult.Error(lastError ?: "Network error")
     }
 
     suspend fun getDetails(
         id: String,
         type: MediaType,
         cachedTmdbId: Int? = null,
+        cachedKinopoiskId: Int? = null,
     ): CatalogResult<RemoteMediaDetail> {
-        val apiKey = apiKeyProvider().trim()
+        val (chain, keys, lang) = providerChain(
+            idHint = id,
+            hasCachedKpId = cachedKinopoiskId != null,
+            hasCachedTmdbId = cachedTmdbId != null,
+        )
+        val (kpKey, tmdbKey) = keys
+        var lastError: String? = null
+
+        val eligibleChain = chain.filter { provider ->
+            when (provider) {
+                ResolvedProvider.KINOPOISK -> id.startsWith("kp:") || id.startsWith("tt") || cachedKinopoiskId != null
+                ResolvedProvider.TMDB -> id.startsWith("tmdb:") || id.startsWith("tt") || cachedTmdbId != null
+                ResolvedProvider.CINEMETA -> id.startsWith("tt")
+            }
+        }
+
+        if (eligibleChain.isEmpty()) {
+            return CatalogResult.Error("API key required for item $id")
+        }
+
+        eligibleChain.forEachIndexed { index, provider ->
+            val attempt = when (provider) {
+                ResolvedProvider.KINOPOISK -> runCatching {
+                    kinopoiskSource!!.getDetails(id, type, cachedKinopoiskId, kpKey, lang)
+                }
+                ResolvedProvider.TMDB -> runCatching {
+                    tmdbSource.getDetails(id, type, cachedTmdbId, tmdbKey, lang)
+                }
+                ResolvedProvider.CINEMETA -> runCatching {
+                    cinemetaSource.getDetails(type, id)
+                }
+            }
+            if (attempt.isSuccess) {
+                return CatalogResult.Success(data = attempt.getOrThrow(), usedFallback = index > 0)
+            }
+            lastError = attempt.exceptionOrNull()?.message
+        }
+        return CatalogResult.Error(lastError ?: "Unable to load details")
+    }
+
+    suspend fun getSeasonEpisodes(
+        tmdbId: Int?,
+        seasonNumber: Int,
+    ): CatalogResult<List<EpisodeInfo>> {
+        val tmdbKey = apiKeyProvider().trim()
         val lang = languageCodeProvider()
-
-        if (apiKey.isNotEmpty()) {
-            val tmdbAttempt = runCatching {
-                tmdbSource.getDetails(id, type, cachedTmdbId, apiKey, lang)
-            }
-            if (tmdbAttempt.isSuccess) {
-                return CatalogResult.Success(data = tmdbAttempt.getOrThrow(), usedFallback = false)
-            }
-            if (id.startsWith("tt")) {
-                val fallback = runCatching { cinemetaSource.getDetails(type, id) }
-                return fallback.fold(
-                    onSuccess = { CatalogResult.Success(data = it, usedFallback = true) },
-                    onFailure = { CatalogResult.Error(it.message ?: "Unable to load details") },
-                )
-            }
-            return CatalogResult.Error(tmdbAttempt.exceptionOrNull()?.message ?: "TMDB error")
+        if (tmdbId == null || tmdbKey.isEmpty()) {
+            return CatalogResult.Success(emptyList())
         }
-
-        if (!id.startsWith("tt")) {
-            return CatalogResult.Error("TMDB API key required for TMDB-only item $id")
-        }
-        return runCatching { cinemetaSource.getDetails(type, id) }.fold(
-            onSuccess = { CatalogResult.Success(data = it, usedFallback = false) },
-            onFailure = { CatalogResult.Error(it.message ?: "Unable to load details") },
+        return runCatching {
+            tmdbSource.getSeasonEpisodes(tmdbId, seasonNumber, tmdbKey, lang)
+        }.fold(
+            onSuccess = { CatalogResult.Success(it) },
+            onFailure = { CatalogResult.Error(it.message ?: "Unable to load episodes") },
         )
     }
 
+    suspend fun getRelatedByPerson(
+        person: CreditPerson,
+    ): CatalogResult<List<RemoteCatalogItem>> {
+        val (chain, keys, lang) = providerChain()
+        val (kpKey, tmdbKey) = keys
+        var lastError: String? = null
+
+        val prioritized = buildList {
+            when (person.provider) {
+                MediaItem.PROVIDER_KINOPOISK -> if (ResolvedProvider.KINOPOISK in chain) add(ResolvedProvider.KINOPOISK)
+                MediaItem.PROVIDER_TMDB -> if (ResolvedProvider.TMDB in chain) add(ResolvedProvider.TMDB)
+            }
+            chain.forEach { if (it !in this) add(it) }
+        }
+
+        for (provider in prioritized) {
+            val attempt = when (provider) {
+                ResolvedProvider.KINOPOISK -> runCatching {
+                    val personId = if (person.provider == MediaItem.PROVIDER_KINOPOISK) person.personId else null
+                    kinopoiskSource!!.getPersonFilmography(personId, person.name, kpKey, lang)
+                }
+                ResolvedProvider.TMDB -> runCatching {
+                    val personId = if (person.provider == MediaItem.PROVIDER_TMDB) person.personId else null
+                    tmdbSource.getPersonFilmography(personId, person.name, tmdbKey, lang)
+                }
+                ResolvedProvider.CINEMETA -> runCatching {
+                    searchTypesConcurrently(listOf(MediaType.MOVIE, MediaType.SERIES)) { type ->
+                        cinemetaSource.search(type, person.name)
+                    }
+                }
+            }
+            val items = attempt.getOrNull()
+            if (items != null && items.isNotEmpty()) {
+                return CatalogResult.Success(items)
+            }
+            if (attempt.isFailure) {
+                lastError = attempt.exceptionOrNull()?.message
+            }
+        }
+        return if (lastError != null) CatalogResult.Error(lastError) else CatalogResult.Success(emptyList())
+    }
+
+    suspend fun getRelatedByGenre(
+        genre: String,
+        type: MediaType? = null,
+    ): CatalogResult<List<RemoteCatalogItem>> {
+        val (chain, keys, lang) = providerChain()
+        val (kpKey, tmdbKey) = keys
+        var lastError: String? = null
+
+        for (provider in chain) {
+            val attempt = when (provider) {
+                ResolvedProvider.KINOPOISK -> runCatching {
+                    kinopoiskSource!!.searchByGenre(genre, type, kpKey, lang)
+                }
+                ResolvedProvider.TMDB -> runCatching {
+                    tmdbSource.searchByGenre(genre, type, tmdbKey, lang)
+                }
+                ResolvedProvider.CINEMETA -> runCatching {
+                    cinemetaSource.search(type ?: MediaType.MOVIE, genre)
+                }
+            }
+            val items = attempt.getOrNull()
+            if (items != null && items.isNotEmpty()) {
+                return CatalogResult.Success(items)
+            }
+            if (attempt.isFailure) {
+                lastError = attempt.exceptionOrNull()?.message
+            }
+        }
+        return if (lastError != null) CatalogResult.Error(lastError) else CatalogResult.Success(emptyList())
+    }
+
     suspend fun testTmdbKey(apiKey: String): Boolean = tmdbSource.validateApiKey(apiKey)
+
+    suspend fun testKinopoiskKey(apiKey: String): Boolean =
+        kinopoiskSource?.validateApiKey(apiKey) ?: false
 
     private suspend fun searchTypesConcurrently(
         types: List<MediaType>,

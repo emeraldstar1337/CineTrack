@@ -54,4 +54,6 @@ data class CinemetaVideoDto(
     val episode: Int? = null,
     val number: Int? = null,
     val title: String? = null,
+    val name: String? = null,
+    val released: String? = null,
 )

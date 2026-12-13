@@ -1,5 +1,6 @@
 package io.github.cinetrack.data.local
 
+import io.github.cinetrack.data.repository.InMemoryCustomListDao
 import io.github.cinetrack.data.repository.InMemoryDiaryEntryDao
 import io.github.cinetrack.data.repository.InMemoryMediaItemDao
 import io.github.cinetrack.domain.MediaItem
@@ -15,20 +16,32 @@ import org.junit.Test
 class BackupManagerTest {
 
     private lateinit var diaryDao: InMemoryDiaryEntryDao
+    private lateinit var customListDao: InMemoryCustomListDao
     private lateinit var mediaDao: InMemoryMediaItemDao
     private lateinit var backupManager: BackupManager
 
     @Before
     fun setup() {
         diaryDao = InMemoryDiaryEntryDao()
-        mediaDao = InMemoryMediaItemDao(onCascadeDeleteMedia = diaryDao::deleteByMediaId)
-        backupManager = BackupManager(mediaItemDao = mediaDao, diaryEntryDao = diaryDao)
+        customListDao = InMemoryCustomListDao()
+        mediaDao = InMemoryMediaItemDao(
+            onCascadeDeleteMedia = { id ->
+                diaryDao.deleteByMediaId(id)
+                customListDao.deleteItemsByMediaId(id)
+            },
+        )
+        backupManager = BackupManager(
+            mediaItemDao = mediaDao,
+            diaryEntryDao = diaryDao,
+            customListDao = customListDao,
+        )
     }
 
     @Test
-    fun exportJson_includesItemsAndDiaryAndNeverIncludesApiKeys() = runTest {
+    fun exportJson_includesItemsDiaryTagsListsAndNeverIncludesApiKeys() = runTest {
         val item = MediaItem(
             id = "tt0816692",
+            kinopoiskId = 258687,
             mediaType = MediaType.MOVIE,
             title = "Interstellar",
             year = 2014,
@@ -46,21 +59,57 @@ class BackupManagerTest {
                 rating = 5.0f,
                 isLiked = true,
                 note = "Great!",
+                tagsJson = encodeStringList(listOf("IMAX", "cinema")),
                 createdAtEpochMillis = 1000L,
             ),
         )
+        val listId = customListDao.insertList(
+            CustomListEntity(
+                name = "Favorites",
+                isRanked = true,
+                createdAtEpochMillis = 1000L,
+                updatedAtEpochMillis = 1000L,
+            ),
+        )
+        customListDao.upsertListItem(CustomListItemEntity(listId = listId, mediaId = "tt0816692", position = 0))
 
         val exported = backupManager.exportJson(profileName = "Cinephile")
         assertFalse(exported.contains("tmdbApiKey", ignoreCase = true))
+        assertFalse(exported.contains("kinopoiskApiKey", ignoreCase = true))
 
         val parsed = backupManager.parseAndValidate(exported)
         assertTrue(parsed is BackupParseResult.Success)
         val backup = (parsed as BackupParseResult.Success).backup
-        assertEquals(1, backup.schemaVersion)
+        assertEquals(2, backup.schemaVersion)
         assertEquals("CineTrack", backup.app)
         assertEquals(1, backup.items.size)
+        assertEquals(258687, backup.items.first().kinopoiskId)
         assertEquals(1, backup.diaryEntries.size)
+        assertEquals(listOf("IMAX", "cinema"), backup.diaryEntries.first().tags)
+        assertEquals(1, backup.customLists.size)
+        assertEquals(listOf("tt0816692"), backup.customLists.first().mediaIds)
         assertEquals("Interstellar", backup.items.first().title)
+    }
+
+    @Test
+    fun parseAndValidate_acceptsLegacySchemaVersion1Backups() {
+        val v1Json = """
+            {
+              "schemaVersion": 1,
+              "app": "CineTrack",
+              "items": [
+                {
+                  "id": "tt0816692",
+                  "mediaType": "MOVIE",
+                  "title": "Interstellar",
+                  "watchStatus": "WATCHED"
+                }
+              ],
+              "diaryEntries": []
+            }
+        """.trimIndent()
+        val parsed = backupManager.parseAndValidate(v1Json)
+        assertTrue(parsed is BackupParseResult.Success)
     }
 
     @Test

@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,11 +40,17 @@ data class DiscoverUiState(
     val recentSearches: List<String> = emptyList(),
     val trackedStatusById: Map<String, WatchStatus> = emptyMap(),
     val trackedStatusByTmdbKey: Map<String, WatchStatus> = emptyMap(),
+    val trackedStatusByKinopoiskKey: Map<String, WatchStatus> = emptyMap(),
 ) {
     fun trackedStatusFor(item: RemoteCatalogItem): WatchStatus? {
         trackedStatusById[item.id]?.let { return it }
-        val tmdbId = item.tmdbId ?: return null
-        return trackedStatusByTmdbKey["${item.mediaType.name}:$tmdbId"]
+        item.tmdbId?.let { tmdbId ->
+            trackedStatusByTmdbKey["${item.mediaType.name}:$tmdbId"]?.let { return it }
+        }
+        item.kinopoiskId?.let { kpId ->
+            trackedStatusByKinopoiskKey["${item.mediaType.name}:$kpId"]?.let { return it }
+        }
+        return null
     }
 }
 
@@ -76,10 +85,14 @@ class DiscoverViewModel(
     ) { content, libraryItems, prefs ->
         val byId = HashMap<String, WatchStatus>(libraryItems.size)
         val byTmdb = HashMap<String, WatchStatus>(libraryItems.size)
+        val byKp = HashMap<String, WatchStatus>(libraryItems.size)
         for (item in libraryItems) {
             byId[item.id] = item.watchStatus
             item.tmdbId?.let { tmdbId ->
                 byTmdb["${item.mediaType.name}:$tmdbId"] = item.watchStatus
+            }
+            item.kinopoiskId?.let { kpId ->
+                byKp["${item.mediaType.name}:$kpId"] = item.watchStatus
             }
         }
         DiscoverUiState(
@@ -96,6 +109,7 @@ class DiscoverViewModel(
             recentSearches = prefs.recentSearches,
             trackedStatusById = byId,
             trackedStatusByTmdbKey = byTmdb,
+            trackedStatusByKinopoiskKey = byKp,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -105,6 +119,15 @@ class DiscoverViewModel(
 
     init {
         loadPopular(isRefresh = false)
+        viewModelScope.launch {
+            preferencesStore.preferencesFlow
+                .map { Triple(it.catalogProvider, it.kinopoiskApiKey, it.tmdbApiKey) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    loadPopular(isRefresh = true)
+                }
+        }
     }
 
     fun refreshPopular() {

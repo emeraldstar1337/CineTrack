@@ -19,6 +19,7 @@ data class TmdbListItemDto(
     @SerialName("first_air_date") val firstAirDate: String? = null,
     @SerialName("poster_path") val posterPath: String? = null,
     @SerialName("vote_average") val voteAverage: Double? = null,
+    @SerialName("media_type") val mediaType: String? = null,
 )
 
 @Serializable
@@ -49,6 +50,7 @@ data class TmdbDetailDto(
     @SerialName("external_ids") val externalIds: TmdbExternalIdsDto? = null,
     val credits: TmdbCreditsDto? = null,
     @SerialName("created_by") val createdBy: List<TmdbPersonDto> = emptyList(),
+    val similar: TmdbPagedResponse? = null,
 )
 
 @Serializable
@@ -58,9 +60,27 @@ data class TmdbGenreDto(
 )
 
 @Serializable
+data class TmdbGenreListResponse(
+    val genres: List<TmdbGenreDto> = emptyList(),
+)
+
+@Serializable
 data class TmdbSeasonDto(
     @SerialName("season_number") val seasonNumber: Int = 0,
     @SerialName("episode_count") val episodeCount: Int = 0,
+)
+
+@Serializable
+data class TmdbSeasonDetailDto(
+    @SerialName("season_number") val seasonNumber: Int = 0,
+    val episodes: List<TmdbEpisodeDto> = emptyList(),
+)
+
+@Serializable
+data class TmdbEpisodeDto(
+    @SerialName("episode_number") val episodeNumber: Int = 0,
+    val name: String? = null,
+    @SerialName("air_date") val airDate: String? = null,
 )
 
 @Serializable
@@ -76,11 +96,25 @@ data class TmdbCreditsDto(
 
 @Serializable
 data class TmdbPersonDto(
+    val id: Int? = null,
     val name: String = "",
+    val character: String? = null,
 )
 
 @Serializable
 data class TmdbCrewDto(
+    val id: Int? = null,
     val name: String = "",
     val job: String = "",
+)
+
+@Serializable
+data class TmdbPersonSearchResponse(
+    val results: List<TmdbPersonDto> = emptyList(),
+)
+
+@Serializable
+data class TmdbPersonCombinedCreditsResponse(
+    val cast: List<TmdbListItemDto> = emptyList(),
+    val crew: List<TmdbListItemDto> = emptyList(),
 )

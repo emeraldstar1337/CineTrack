@@ -57,10 +57,19 @@ data class LibraryRoute(
 data object SettingsRoute
 
 @Serializable
+data object StatsRoute
+
+@Serializable
+data class ListDetailRoute(
+    val listId: Long,
+)
+
+@Serializable
 data class DetailRoute(
     val mediaId: String,
     val mediaType: String,
     val tmdbId: Int? = null,
+    val kinopoiskId: Int? = null,
     val titleHint: String = "",
     val posterUrlHint: String? = null,
 ) {

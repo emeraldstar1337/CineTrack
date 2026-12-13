@@ -1,7 +1,9 @@
 package io.github.cinetrack.data.repository
 
+import io.github.cinetrack.data.remote.KinopoiskMetadataSource
 import io.github.cinetrack.data.remote.MetadataDataSource
 import io.github.cinetrack.data.remote.TmdbMetadataSource
+import io.github.cinetrack.domain.CatalogProvider
 import io.github.cinetrack.domain.MediaItem
 import io.github.cinetrack.domain.MediaType
 import io.github.cinetrack.domain.RemoteCatalogItem
@@ -184,5 +186,47 @@ class CatalogRepositoryTest {
         val result = repo.getDetails("tt0816692", MediaType.MOVIE) as CatalogResult.Success
         assertEquals("Интерстеллар", result.data.title)
         assertEquals(MediaItem.PROVIDER_TMDB, result.data.metadataProvider)
+    }
+
+    @Test
+    fun getPopular_prefersKinopoiskInAutoModeWhenKeyConfiguredAndFallsBackOnError() = runTest {
+        val kpItem = RemoteCatalogItem(
+            id = "tt0816692",
+            kinopoiskId = 258687,
+            mediaType = MediaType.MOVIE,
+            title = "Интерстеллар (КП)",
+            year = 2014,
+        )
+        var kpFail = false
+        val kpSource = object : KinopoiskMetadataSource {
+            override suspend fun getPopular(type: MediaType, apiKey: String, language: String): List<RemoteCatalogItem> {
+                if (kpFail) throw IOException("kp 402")
+                return listOf(kpItem)
+            }
+            override suspend fun search(type: MediaType?, query: String, apiKey: String, language: String) = listOf(kpItem)
+            override suspend fun getDetails(id: String, type: MediaType, cachedKinopoiskId: Int?, apiKey: String, language: String) = error("unused")
+            override suspend fun getPersonFilmography(personId: Int?, personName: String, apiKey: String, language: String) = listOf(kpItem)
+            override suspend fun searchByGenre(genreName: String, type: MediaType?, apiKey: String, language: String) = listOf(kpItem)
+            override suspend fun validateApiKey(apiKey: String) = true
+        }
+
+        val repo = CatalogRepository(
+            cinemetaSource = FakeCinemetaSource(popularMovies = listOf(cinemetaItem)),
+            tmdbSource = FakeTmdbSource(popularMovies = listOf(tmdbItem)),
+            apiKeyProvider = { "tmdb_key" },
+            languageCodeProvider = { "ru" },
+            kinopoiskSource = kpSource,
+            kinopoiskApiKeyProvider = { "kp_key" },
+            catalogProviderSelector = { CatalogProvider.AUTO },
+        )
+
+        val kpOk = repo.getPopular(MediaType.MOVIE) as CatalogResult.Success
+        assertEquals("Интерстеллар (КП)", kpOk.data.first().title)
+        assertFalse(kpOk.usedFallback)
+
+        kpFail = true
+        val fallbackToTmdb = repo.getPopular(MediaType.MOVIE) as CatalogResult.Success
+        assertEquals("Интерстеллар", fallbackToTmdb.data.first().title)
+        assertTrue(fallbackToTmdb.usedFallback)
     }
 }

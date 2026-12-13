@@ -2,6 +2,9 @@ package io.github.cinetrack.data.repository
 
 import androidx.room.EntityInsertAdapter
 import androidx.room.EntityUpsertAdapter
+import io.github.cinetrack.data.local.CustomListDao
+import io.github.cinetrack.data.local.CustomListEntity
+import io.github.cinetrack.data.local.CustomListItemEntity
 import io.github.cinetrack.data.local.DiaryEntryDao
 import io.github.cinetrack.data.local.DiaryEntryEntity
 import io.github.cinetrack.data.local.MediaItemDao
@@ -42,6 +45,9 @@ class InMemoryMediaItemDao(
     override suspend fun getByTmdbId(tmdbId: Int, mediaType: String): MediaItemEntity? =
         items.value.values.firstOrNull { it.tmdbId == tmdbId && it.mediaType == mediaType }
 
+    override suspend fun getByKinopoiskId(kinopoiskId: Int, mediaType: String): MediaItemEntity? =
+        items.value.values.firstOrNull { it.kinopoiskId == kinopoiskId && it.mediaType == mediaType }
+
     override suspend fun upsert(entity: MediaItemEntity) {
         items.value = items.value + (entity.id to entity)
     }
@@ -53,6 +59,7 @@ class InMemoryMediaItemDao(
     override suspend fun updateMetadataOnly(
         id: String,
         tmdbId: Int?,
+        kinopoiskId: Int?,
         title: String,
         originalTitle: String?,
         year: Int?,
@@ -74,6 +81,7 @@ class InMemoryMediaItemDao(
         items.value = items.value + (
             id to current.copy(
                 tmdbId = tmdbId,
+                kinopoiskId = kinopoiskId,
                 title = title,
                 originalTitle = originalTitle,
                 year = year,
@@ -161,9 +169,80 @@ class InMemoryDiaryEntryDao : DiaryEntryDao {
     }
 }
 
+class InMemoryCustomListDao : CustomListDao {
+    private var nextListId = 1L
+    private val lists = MutableStateFlow<List<CustomListEntity>>(emptyList())
+    private val listItems = MutableStateFlow<List<CustomListItemEntity>>(emptyList())
+
+    fun deleteItemsByMediaId(mediaId: String) {
+        listItems.value = listItems.value.filterNot { it.mediaId == mediaId }
+    }
+
+    private fun List<CustomListEntity>.sortedLists() =
+        sortedWith(compareByDescending<CustomListEntity> { it.updatedAtEpochMillis }.thenByDescending { it.id })
+
+    override fun observeAllLists(): Flow<List<CustomListEntity>> = lists.map { it.sortedLists() }
+    override suspend fun getAllLists(): List<CustomListEntity> = lists.value.sortedLists()
+    override fun observeListById(listId: Long): Flow<CustomListEntity?> = lists.map { l -> l.firstOrNull { it.id == listId } }
+    override suspend fun getListById(listId: Long): CustomListEntity? = lists.value.firstOrNull { it.id == listId }
+    override fun observeAllListItems(): Flow<List<CustomListItemEntity>> =
+        listItems.map { it.sortedWith(compareBy<CustomListItemEntity> { e -> e.listId }.thenBy { e -> e.position }) }
+    override suspend fun getAllListItems(): List<CustomListItemEntity> =
+        listItems.value.sortedWith(compareBy<CustomListItemEntity> { it.listId }.thenBy { it.position })
+    override fun observeItemsForList(listId: Long): Flow<List<CustomListItemEntity>> =
+        listItems.map { l -> l.filter { it.listId == listId }.sortedBy { it.position } }
+    override suspend fun getItemsForList(listId: Long): List<CustomListItemEntity> =
+        listItems.value.filter { it.listId == listId }.sortedBy { it.position }
+    override fun observeListIdsForMedia(mediaId: String): Flow<List<Long>> =
+        listItems.map { l -> l.filter { it.mediaId == mediaId }.map { it.listId } }
+    override suspend fun getListIdsForMedia(mediaId: String): List<Long> =
+        listItems.value.filter { it.mediaId == mediaId }.map { it.listId }
+
+    override suspend fun insertList(entity: CustomListEntity): Long {
+        val id = if (entity.id == 0L) nextListId++ else {
+            if (entity.id >= nextListId) nextListId = entity.id + 1
+            entity.id
+        }
+        val stored = entity.copy(id = id)
+        lists.value = lists.value.filterNot { it.id == id } + stored
+        return id
+    }
+
+    override suspend fun updateList(entity: CustomListEntity) {
+        lists.value = lists.value.map { if (it.id == entity.id) entity else it }
+    }
+
+    override suspend fun deleteListById(listId: Long) {
+        lists.value = lists.value.filterNot { it.id == listId }
+        listItems.value = listItems.value.filterNot { it.listId == listId }
+    }
+
+    override suspend fun upsertListItem(entity: CustomListItemEntity) {
+        listItems.value = listItems.value.filterNot { it.listId == entity.listId && it.mediaId == entity.mediaId } + entity
+    }
+
+    override suspend fun upsertListItems(entities: List<CustomListItemEntity>) {
+        entities.forEach { upsertListItem(it) }
+    }
+
+    override suspend fun deleteListItem(listId: Long, mediaId: String) {
+        listItems.value = listItems.value.filterNot { it.listId == listId && it.mediaId == mediaId }
+    }
+
+    override suspend fun deleteAllListItems() {
+        listItems.value = emptyList()
+    }
+
+    override suspend fun deleteAllLists() {
+        lists.value = emptyList()
+        listItems.value = emptyList()
+    }
+}
+
 class LibraryRepositoryTest {
 
     private lateinit var diaryDao: InMemoryDiaryEntryDao
+    private lateinit var customListDao: InMemoryCustomListDao
     private lateinit var mediaDao: InMemoryMediaItemDao
     private lateinit var repository: LibraryRepository
     private var fakeNowMillis = 1_700_000_000_000L
@@ -199,10 +278,17 @@ class LibraryRepositoryTest {
     @Before
     fun setup() {
         diaryDao = InMemoryDiaryEntryDao()
-        mediaDao = InMemoryMediaItemDao(onCascadeDeleteMedia = diaryDao::deleteByMediaId)
+        customListDao = InMemoryCustomListDao()
+        mediaDao = InMemoryMediaItemDao(
+            onCascadeDeleteMedia = { id ->
+                diaryDao.deleteByMediaId(id)
+                customListDao.deleteItemsByMediaId(id)
+            },
+        )
         repository = LibraryRepository(
             mediaItemDao = mediaDao,
             diaryEntryDao = diaryDao,
+            customListDao = customListDao,
             nowMillis = { fakeNowMillis++ },
             todayEpochDay = { fakeTodayEpochDay },
         )
@@ -407,5 +493,38 @@ class LibraryRepositoryTest {
         assertEquals(WatchStatus.WATCHED, watched.watchStatus)
         assertEquals(2, watched.currentSeason)
         assertEquals(2, watched.currentEpisode)
+    }
+
+    @Test
+    fun episodeChecklist_togglesIndividualEpisodesAndMarksEntireSeason() = runTest {
+        val afterS1E2 = repository.toggleEpisodeWatched(cloneWars, season = 1, episode = 2)!!
+        assertEquals(WatchStatus.WATCHING, afterS1E2.updatedItem.watchStatus)
+        assertEquals(setOf("1:2"), afterS1E2.updatedItem.watchedEpisodes)
+        assertEquals(1, afterS1E2.updatedItem.currentSeason)
+        assertEquals(2, afterS1E2.updatedItem.currentEpisode)
+
+        repository.markSeasonWatched(cloneWars, season = 1, episodeNumbers = listOf(1, 2), markWatched = true)
+        val afterS2 = repository.markSeasonWatched(cloneWars, season = 2, episodeNumbers = listOf(1, 2), markWatched = true)!!
+        assertEquals(WatchStatus.WATCHED, afterS2.updatedItem.watchStatus)
+        assertEquals(4, afterS2.updatedItem.watchedEpisodes.size)
+        assertTrue(afterS2.advanceResult.completedSeries)
+    }
+
+    @Test
+    fun customLists_createToggleReorderAndRemoveItems() = runTest {
+        val list = repository.createList("Sci-Fi Top", "Best space films", isRanked = true)!!
+        assertTrue(repository.toggleItemInList(list.id, interstellar))
+        assertTrue(repository.toggleItemInList(list.id, cloneWars))
+
+        val initial = repository.observeListWithItems(list.id).first()!!
+        assertEquals(listOf(interstellar.id, cloneWars.id), initial.items.map { it.id })
+
+        repository.moveListItem(list.id, cloneWars.id, moveUp = true)
+        val reordered = repository.observeListWithItems(list.id).first()!!
+        assertEquals(listOf(cloneWars.id, interstellar.id), reordered.items.map { it.id })
+
+        repository.removeItemFromList(list.id, cloneWars.id)
+        val afterRemove = repository.observeListWithItems(list.id).first()!!
+        assertEquals(listOf(interstellar.id), afterRemove.items.map { it.id })
     }
 }

@@ -30,11 +30,7 @@ object RatingStatsCalculator {
                 MediaType.SERIES -> {
                     if (item.watchStatus == WatchStatus.WATCHING || item.watchStatus == WatchStatus.WATCHED) {
                         seriesTracked++
-                        val count = EpisodeProgressCalculator.watchedEpisodesCount(
-                            currentSeason = item.currentSeason,
-                            currentEpisode = item.currentEpisode,
-                            seasonEpisodeCounts = item.seasonEpisodeCounts,
-                        )
+                        val count = EpisodeProgressCalculator.watchedEpisodesCount(item)
                         episodesWatched += if (item.watchStatus == WatchStatus.WATCHED && count == 0 && item.totalEpisodes > 0) {
                             item.totalEpisodes
                         } else {

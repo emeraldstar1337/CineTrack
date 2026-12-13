@@ -38,7 +38,9 @@ import io.github.cinetrack.ui.navigation.DetailRoute
 import io.github.cinetrack.ui.navigation.DiscoverRoute
 import io.github.cinetrack.ui.navigation.HomeRoute
 import io.github.cinetrack.ui.navigation.LibraryRoute
+import io.github.cinetrack.ui.navigation.ListDetailRoute
 import io.github.cinetrack.ui.navigation.SettingsRoute
+import io.github.cinetrack.ui.navigation.StatsRoute
 import io.github.cinetrack.ui.navigation.TopLevelDestination
 import io.github.cinetrack.ui.screens.detail.DetailScreen
 import io.github.cinetrack.ui.screens.detail.DetailViewModel
@@ -48,8 +50,12 @@ import io.github.cinetrack.ui.screens.home.HomeScreen
 import io.github.cinetrack.ui.screens.home.HomeViewModel
 import io.github.cinetrack.ui.screens.library.LibraryScreen
 import io.github.cinetrack.ui.screens.library.LibraryViewModel
+import io.github.cinetrack.ui.screens.lists.ListDetailScreen
+import io.github.cinetrack.ui.screens.lists.ListDetailViewModel
 import io.github.cinetrack.ui.screens.settings.SettingsScreen
 import io.github.cinetrack.ui.screens.settings.SettingsViewModel
+import io.github.cinetrack.ui.screens.stats.StatsScreen
+import io.github.cinetrack.ui.screens.stats.StatsViewModel
 import io.github.cinetrack.ui.theme.CineTrackTheme
 import io.github.cinetrack.ui.theme.prewarmMediaSeedColor
 
@@ -151,13 +157,14 @@ private fun CineTrackRoot(container: AppContainer) {
     }
 
     val openDetail = remember(navController, appContext) {
-        { mediaId: String, mediaType: String, tmdbId: Int?, titleHint: String, posterUrlHint: String? ->
+        { mediaId: String, mediaType: String, tmdbId: Int?, kinopoiskId: Int?, titleHint: String, posterUrlHint: String? ->
             prewarmMediaSeedColor(appContext, posterUrlHint)
             navController.navigate(
                 DetailRoute(
                     mediaId = mediaId,
                     mediaType = mediaType,
                     tmdbId = tmdbId,
+                    kinopoiskId = kinopoiskId,
                     titleHint = titleHint,
                     posterUrlHint = posterUrlHint,
                 ),
@@ -168,6 +175,10 @@ private fun CineTrackRoot(container: AppContainer) {
     val detailEasing = remember { CubicBezierEasing(0.2f, 0f, 0f, 1f) }
     val detailSlideInSpec = remember(detailEasing) { tween<IntOffset>(durationMillis = 280, easing = detailEasing) }
     val detailSlideOutSpec = remember(detailEasing) { tween<IntOffset>(durationMillis = 240, easing = detailEasing) }
+
+    val isSecondaryRoute = { dest: androidx.navigation.NavDestination ->
+        dest.hasRoute<DetailRoute>() || dest.hasRoute<StatsRoute>() || dest.hasRoute<ListDetailRoute>()
+    }
 
     AdaptiveAppScaffold(
         currentDestination = currentTopLevel,
@@ -180,7 +191,7 @@ private fun CineTrackRoot(container: AppContainer) {
             startDestination = HomeRoute,
             enterTransition = { fadeIn(animationSpec = tween(140)) },
             exitTransition = {
-                if (targetState.destination.hasRoute<DetailRoute>()) {
+                if (isSecondaryRoute(targetState.destination)) {
                     slideOutHorizontally(
                         targetOffsetX = { -(it * 0.20f).toInt() },
                         animationSpec = detailSlideInSpec,
@@ -190,7 +201,7 @@ private fun CineTrackRoot(container: AppContainer) {
                 }
             },
             popEnterTransition = {
-                if (initialState.destination.hasRoute<DetailRoute>()) {
+                if (isSecondaryRoute(initialState.destination)) {
                     slideInHorizontally(
                         initialOffsetX = { -(it * 0.20f).toInt() },
                         animationSpec = detailSlideOutSpec,
@@ -215,7 +226,7 @@ private fun CineTrackRoot(container: AppContainer) {
                     contentPadding = contentPadding,
                     snackbarHostState = snackbarHostState,
                     onOpenDetail = { item ->
-                        openDetail(item.id, item.mediaType.name, item.tmdbId, item.title, item.posterUrl)
+                        openDetail(item.id, item.mediaType.name, item.tmdbId, item.kinopoiskId, item.title, item.posterUrl)
                     },
                     onExploreClick = { navigateTopLevel(TopLevelDestination.DISCOVER) },
                     onRatingBarClick = { rating ->
@@ -226,6 +237,7 @@ private fun CineTrackRoot(container: AppContainer) {
                             launchSingleTop = true
                         }
                     },
+                    onOpenStats = { navController.navigate(StatsRoute) },
                 )
             }
 
@@ -243,7 +255,7 @@ private fun CineTrackRoot(container: AppContainer) {
                     viewModel = vm,
                     contentPadding = contentPadding,
                     onOpenRemoteDetail = { item ->
-                        openDetail(item.id, item.mediaType.name, item.tmdbId, item.title, item.posterUrl)
+                        openDetail(item.id, item.mediaType.name, item.tmdbId, item.kinopoiskId, item.title, item.posterUrl)
                     },
                 )
             }
@@ -262,7 +274,10 @@ private fun CineTrackRoot(container: AppContainer) {
                     viewModel = vm,
                     contentPadding = contentPadding,
                     onOpenDetail = { item ->
-                        openDetail(item.id, item.mediaType.name, item.tmdbId, item.title, item.posterUrl)
+                        openDetail(item.id, item.mediaType.name, item.tmdbId, item.kinopoiskId, item.title, item.posterUrl)
+                    },
+                    onOpenListDetail = { listId ->
+                        navController.navigate(ListDetailRoute(listId = listId))
                     },
                 )
             }
@@ -275,6 +290,7 @@ private fun CineTrackRoot(container: AppContainer) {
                             libraryRepository = container.libraryRepository,
                             catalogRepository = container.catalogRepository,
                             backupManager = container.backupManager,
+                            letterboxdCsvImporter = container.letterboxdCsvImporter,
                         )
                     },
                 )
@@ -282,6 +298,52 @@ private fun CineTrackRoot(container: AppContainer) {
                     viewModel = vm,
                     contentPadding = contentPadding,
                     snackbarHostState = snackbarHostState,
+                )
+            }
+
+            composable<StatsRoute>(
+                enterTransition = {
+                    slideInHorizontally(initialOffsetX = { it }, animationSpec = detailSlideInSpec)
+                },
+                popExitTransition = {
+                    slideOutHorizontally(targetOffsetX = { it }, animationSpec = detailSlideOutSpec)
+                },
+            ) {
+                val vm: StatsViewModel = viewModel(
+                    factory = simpleFactory {
+                        StatsViewModel(libraryRepository = container.libraryRepository)
+                    },
+                )
+                StatsScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable<ListDetailRoute>(
+                enterTransition = {
+                    slideInHorizontally(initialOffsetX = { it }, animationSpec = detailSlideInSpec)
+                },
+                popExitTransition = {
+                    slideOutHorizontally(targetOffsetX = { it }, animationSpec = detailSlideOutSpec)
+                },
+            ) { entry ->
+                val route = entry.toRoute<ListDetailRoute>()
+                val vm: ListDetailViewModel = viewModel(
+                    key = "list_${route.listId}",
+                    factory = simpleFactory {
+                        ListDetailViewModel(
+                            listId = route.listId,
+                            libraryRepository = container.libraryRepository,
+                        )
+                    },
+                )
+                ListDetailScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onOpenDetail = { item ->
+                        openDetail(item.id, item.mediaType.name, item.tmdbId, item.kinopoiskId, item.title, item.posterUrl)
+                    },
                 )
             }
 
@@ -313,11 +375,13 @@ private fun CineTrackRoot(container: AppContainer) {
                             mediaId = route.mediaId,
                             mediaType = route.resolvedMediaType(),
                             tmdbIdHint = route.tmdbId,
+                            kinopoiskIdHint = route.kinopoiskId,
                             titleHint = route.titleHint,
                             posterUrlHint = route.posterUrlHint,
                             libraryRepository = container.libraryRepository,
                             catalogRepository = container.catalogRepository,
                             preferredLanguageProvider = { container.resolveActiveLanguageCode() },
+                            preferencesStore = container.preferencesStore,
                         )
                     },
                 )
@@ -325,6 +389,9 @@ private fun CineTrackRoot(container: AppContainer) {
                     viewModel = vm,
                     snackbarHostState = snackbarHostState,
                     onBack = { navController.popBackStack() },
+                    onOpenRemoteDetail = { item ->
+                        openDetail(item.id, item.mediaType.name, item.tmdbId, item.kinopoiskId, item.title, item.posterUrl)
+                    },
                 )
             }
         }

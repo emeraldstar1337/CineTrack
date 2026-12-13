@@ -13,7 +13,7 @@
       <img src="https://img.shields.io/github/v/release/emeraldstar1337/CineTrack?label=Release&color=0F9965" alt="Latest Release" />
     </a>
     <a href="https://github.com/emeraldstar1337/CineTrack/actions/workflows/android-ci.yml">
-      <img src="https://github.com/emeraldstar1337/CineTrack/actions/workflows/android-ci.yml/badge.svg" alt="Android CI" />
+      <img src="https://img.shields.io/github/actions/workflow/status/emeraldstar1337/CineTrack/android-ci.yml?label=Android%20CI" alt="Android CI" />
     </a>
     <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin" />
@@ -55,14 +55,17 @@
 
 ### Возможности
 
-- Оценки с шагом ползвезды (`0.5`–`5.0 ★`), отметка «Любимое», личные заметки и рецензии, дата просмотра, пересмотры и хронологическая лента дневника по месяцам.
-- Статусы просмотра («В планах», «Смотрю сейчас», «Просмотрено», «Брошено»), кнопка `+1 Ep` с автоматическим переходом на следующий сезон, выбор сезона и серии, волнистый индикатор прогресса и отмена действия в Snackbar.
-- Главный экран со статистикой по фильмам, сериалам, эпизодам и избранному, кликабельной гистограммой оценок по 10 шагам, каруселью «Продолжаю смотреть» и сеткой недавно просмотренного.
-- Поиск, популярные фильмы, сериалы, списки серий и постеры работают сразу после установки через **Cinemeta** (`v3-cinemeta.strem.io` и `images.metahub.space`) без регистрации и API-ключей.
-- При желании в настройках можно указать свой бесплатный TMDB API v3 или v4 Bearer Token для русских описаний и постеров (с автоматическим откатом на Cinemeta при ошибке сети).
-- При открытии страницы фильма или сериала палитра экрана адаптируется под доминирующие цвета его постера с проверкой контрастности текста по WCAG.
-- Экспорт и импорт всей библиотеки и дневника в JSON-файл через системный проводник (SAF) или буфер обмена в режимах «Объединить» (сохраняет более свежие правки) и «Заменить всё». Ключ TMDB в экспорт никогда не попадает.
-- Русский и английский интерфейсы, системная / тёмная / светлая темы, Material You (Android 12+), резервная палитра *Cinema Emerald & Amber* и адаптивная иконка с поддержкой Android 13+ Monochrome.
+- Оценки с шагом ползвезды (`0.5`–`5.0 ★`), отметка «Любимое», личные рецензии, теги просмотров (`#IMAX`, `#кинотеатр`, `#с друзьями`), дата просмотра, пересмотры и хронологическая лента дневника по месяцам.
+- Локальный поиск по библиотеке (название, оригинал, режиссёр, актёры, отзывы и `#теги`) и фильтрация по статусам, рейтингу и тегам.
+- Пользовательские списки и коллекции (как в Letterboxd): коллаж из 4 постеров, описание, опциональный нумерованный топ (`1, 2, 3…`), изменение порядка и добавление тайтлов прямо со страницы фильма.
+- Статусы просмотра («В планах», «Смотрю сейчас», «Просмотрено», «Брошено»), кнопка `+1 Ep` с переходом на следующий сезон, выбор сезона и серии, раскрываемый чеклист серий с отметкой целого сезона, волнистый индикатор прогресса и отмена в Snackbar.
+- Кликабельные жанры, режиссёры и актёры с просмотром фильмографии и подборок, а также карусель похожих тайтлов на странице фильма.
+- Экран «Киноитоги и статистика» с фильтром по годам или за всё время: общее время просмотра в часах и днях, график активности по месяцам, топ жанров, режиссёров, актёров и любимых десятилетий.
+- Карточка отзыва для шаринга (PNG `1080×1440`) в динамических цветах постера с оценкой, сердечком, цитатой из отзыва и датой просмотра.
+- Три источника каталога с выбором в настройках («Авто / Кинопоиск / TMDB / Cinemeta»): встроенный **Cinemeta** без ключа, **Kinopoisk Unofficial API** (работает в РФ без VPN, русские описания, постеры, актёры, сезоны и похожие фильмы) и опциональный **TMDB API**.
+- Импорт CSV-файлов из **Letterboxd** (`watched.csv`, `ratings.csv`, `diary.csv`, `watchlist.csv`) с дедупликацией и сохранением существующих метаданных.
+- Экспорт и импорт всей библиотеки, списков, тегов и дневника в JSON-файл (схема v2 с обратной совместимостью v1) через проводник или буфер обмена. API-ключи в экспорт никогда не попадают.
+- Динамическая цветовая схема на странице фильма по цветам постера с проверкой контрастности WCAG, русский и английский языки, Material You (Android 12+) и адаптивная иконка Android 13+ Monochrome.
 
 ### Дизайн Material 3 Expressive
 
@@ -78,14 +81,25 @@ flowchart LR
     UI["Compose UI (M3 Expressive)"] --> VM["ViewModels (StateFlow)"]
     VM --> Lib["LibraryRepository"]
     VM --> Cat["CatalogRepository"]
-    Lib --> Room["Room SQLite (media_items, diary_entries)"]
+    Lib --> Room["Room SQLite v2 (media_items, diary_entries, custom_lists)"]
     VM --> Prefs["DataStore Preferences"]
-    VM --> Backup["BackupManager (JSON v1)"]
+    VM --> Backup["BackupManager (JSON v2) + Letterboxd CSV"]
     Backup --> Room
-    Cat --> Cinemeta["Cinemeta API (по умолчанию, без ключа)"]
+    Cat --> KP["Kinopoisk Unofficial API (РФ без VPN, BYOK)"]
     Cat --> TMDB["TMDB API v3 (опционально BYOK)"]
+    Cat --> Cinemeta["Cinemeta API (по умолчанию, без ключа)"]
     UI --> Coil["Coil 3 + OkHttp кеш постеров"]
 ```
+
+### Работа в РФ без VPN (Kinopoisk Unofficial API)
+
+В репозитории и приложении нет встроенных API-ключей. Если Cinemeta и TMDB недоступны без VPN:
+
+1. Зарегистрируйтесь на [kinopoiskapiunofficial.tech](https://kinopoiskapiunofficial.tech) и получите бесплатный ключ (500 запросов в день).
+2. Откройте **Настройки > Метаданные и постеры > API-ключ Kinopoisk Unofficial** и вставьте `X-API-KEY`.
+3. Нажмите «Проверить» в диалоге и выберите источник **Авто** или **Кинопоиск**. Ключ хранится только локально в DataStore и исключён из JSON-бэкапов.
+
+Для TMDB аналогично поддерживаются v3 API-ключ и v4 Read Access Token.
 
 ### Сборка и запуск тестов
 
@@ -100,32 +114,25 @@ flowchart LR
 
 Готовые APK появляются в `app/build/outputs/apk/debug/` и `app/build/outputs/apk/release/`.
 
-### Настройка TMDB (необязательно)
-
-В репозитории и приложении нет встроенных API-ключей. Чтобы получать описания и постеры на русском языке из TMDB:
-
-1. Получите бесплатный ключ на [themoviedb.org](https://www.themoviedb.org/).
-2. Откройте **Настройки > Метаданные и постеры > API-ключ TMDB** и вставьте v3 API-ключ или v4 Read Access Token.
-3. Проверьте ключ кнопкой «Проверить» прямо в диалоге. Ключ хранится только локально в DataStore и исключён из JSON-бэкапов.
-
-### Формат резервной копии (JSON v1)
+### Формат резервной копии (JSON v2)
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "app": "CineTrack",
-  "exportedAt": "2026-11-27T12:00:00Z",
+  "exportedAt": "2026-12-13T12:00:00Z",
   "profileName": "Киноман",
   "items": [],
-  "diaryEntries": []
+  "diaryEntries": [],
+  "customLists": []
 }
 ```
 
-При импорте в режиме объединения сравнивается `updatedAtEpochMillis` (остаётся более новая версия карточки), а записи дневника дедуплицируются по `(mediaId, watchedDateEpochDay, createdAtEpochMillis)`.
+Импорт поддерживает как v2, так и старые бэкапы v1. В режиме объединения сохраняется более свежая версия карточки по `updatedAtEpochMillis`, а записи дневника и списки дедуплицируются.
 
 ### Приватность и лицензия
 
-CineTrack не требует регистрации, не собирает аналитику и не использует Google Play Services или Firebase. Метаданные загружаются из Cinemeta и опционально из TMDB; проект не аффилирован с TMDB и Letterboxd.
+CineTrack не требует регистрации, не собирает аналитику и не использует Google Play Services или Firebase. Метаданные загружаются из Cinemeta и опционально из Kinopoisk Unofficial или TMDB; проект не аффилирован с Кинопоиском, TMDB и Letterboxd.
 
 Распространяется под лицензией **GNU General Public License v3.0**. Полный текст доступен в файле [LICENSE](LICENSE).
 
@@ -135,18 +142,21 @@ CineTrack не требует регистрации, не собирает ан
 
 ## English
 
-**CineTrack** is a local-first Android app for logging films and tracking TV series. All library data and watch diary entries stay in local SQLite (Room) with no accounts, no cloud sync, no ads, no telemetry, and no Google Play Services.
+**CineTrack** is a local-first Android app for logging films and tracking TV series. All library data, watch diary entries, and custom lists stay in local SQLite (Room) with no accounts, no cloud sync, no ads, no telemetry, and no Google Play Services.
 
 ### Features
 
-- Rate titles on a `0.5`–`5.0 ★` half-star scale, mark favorites, write personal reviews, pick watch dates, log rewatches, and browse a monthly Diary timeline.
-- Track Watchlist, Watching, Watched, and Dropped states, tap `+1 Ep` with automatic season rollover and Snackbar Undo, pick any season or episode, and follow progress with a wavy progress bar.
-- Check watch totals for films, series, episodes, and favorites on the Home screen alongside a clickable 10-bucket rating histogram, a Continue Watching carousel, and a Recently Logged poster grid.
-- Browse popular titles, search movies and series, and load episode lists right after install via **Cinemeta** (`v3-cinemeta.strem.io` and `images.metahub.space`) with no credentials required.
-- Enter your own free TMDB v3 API token or v4 Read Access Token in Settings for localized Russian metadata and posters, with automatic fallback to Cinemeta if TMDB fails.
-- Opening a movie or series detail screen extracts a palette from its poster artwork and applies a WCAG contrast-checked Material 3 color scheme for that page.
-- Export and import your full library and watch diary as versioned JSON via Android's file picker (SAF) or clipboard with Merge (keeps newer edits) and Replace All modes; TMDB credentials are never exported.
-- Switch between English and Russian UI, System / Dark / Light themes, Material You dynamic color on Android 12+, a *Cinema Emerald & Amber* fallback palette, and an adaptive launcher icon with Android 13+ monochrome support.
+- Rate titles on a `0.5`–`5.0 ★` half-star scale, mark favorites, write reviews, attach diary tags (`#IMAX`, `#cinema`, `#with friends`), pick watch dates, log rewatches, and browse a monthly Diary timeline.
+- Search your local library across titles, original titles, directors, cast, reviews, and `#tags`, and filter by status, rating, or tag.
+- Create custom Letterboxd-style lists with 4-poster collage previews, optional numbered rankings (`1, 2, 3…`), item reordering, and one-tap assignment from any detail page.
+- Track Watchlist, Watching, Watched, and Dropped states, advance with `+1 Ep` and Undo, expand a per-season episode checklist (with season batch toggle), and follow progress on a wavy progress bar.
+- Tap any genre, director, or cast member to browse related titles and filmographies, plus explore a Similar Titles carousel at the bottom of detail pages.
+- Open Year in Review & Stats from Home to inspect total watch time (hours and days), monthly watch activity, top genres, top directors, most watched cast, and favorite release decades by year or all time.
+- Export any title review as a `1080×1440` PNG share card rendered in the film's extracted dynamic color palette via Android's share sheet.
+- Choose between three catalog providers (**Auto / Kinopoisk / TMDB / Cinemeta**): built-in **Cinemeta** with no key required, **Kinopoisk Unofficial API** (accessible in Russia without VPN, 500 free req/day BYOK), and optional **TMDB API**.
+- Import standard **Letterboxd CSV** exports (`watched.csv`, `ratings.csv`, `diary.csv`, `watchlist.csv`) locally with deduplication and existing-item matching.
+- Back up and restore your full library, diary tags, episode checklist state, and custom lists as versioned JSON (v2 with v1 backward compatibility); API keys are never exported.
+- Dynamic poster-tinted Material 3 color schemes with WCAG contrast checks, English and Russian UI, Material You (Android 12+), and Android 13+ Monochrome icon support.
 
 ### Material 3 Expressive UI
 
@@ -168,16 +178,18 @@ Requirements: **JDK 17**, **Android SDK Platform 37** (`compileSdk = 37`, `targe
 
 Built APKs are placed in `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`.
 
-### Optional TMDB configuration
+### Optional API keys (Kinopoisk Unofficial & TMDB)
 
-CineTrack ships with no embedded credentials. To enable localized metadata and TMDB posters:
+CineTrack ships with no embedded credentials.
 
-1. Register a free account at [themoviedb.org](https://www.themoviedb.org/).
-2. Open **Settings > Metadata & posters > TMDB API key** and paste a v3 API token or v4 Read Access Token.
-3. Verify it inline with **Test key**. Credentials remain in local DataStore preferences and are excluded from backups.
+For **Kinopoisk Unofficial API** (works in Russia without VPN), register for a free token (500 requests/day) at [kinopoiskapiunofficial.tech](https://kinopoiskapiunofficial.tech), paste `X-API-KEY` under **Settings > Metadata & posters > Kinopoisk Unofficial API key**, and verify it inline with **Test key**.
+
+For **TMDB**, paste a free TMDB v3 token or v4 Read Access Token under **Settings > Metadata & posters > TMDB API key**.
+
+All credentials stay strictly in local DataStore preferences and are excluded from JSON backups.
 
 ### Privacy and license
 
-CineTrack runs locally with no accounts, no analytics, and no proprietary Google Play Services dependencies. Catalog metadata comes from Cinemeta and optional user-configured TMDB requests. CineTrack is not endorsed or certified by TMDB or Letterboxd.
+CineTrack runs locally with no accounts, no analytics, and no proprietary Google Play Services dependencies. Catalog metadata comes from Cinemeta and optional user-configured Kinopoisk Unofficial or TMDB requests. CineTrack is not endorsed or certified by Kinopoisk, TMDB, or Letterboxd.
 
 Licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE) for details.

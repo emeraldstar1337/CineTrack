@@ -24,6 +24,7 @@
     <string name="action_refresh">Refresh</string>
     <string name="action_back">Back</string>
     <string name="action_confirm">Confirm</string>
+    <string name="action_edit">Edit</string>
 
     <!-- Media types -->
     <string name="filter_all">All</string>
@@ -58,8 +59,26 @@
     <string name="home_empty_subtitle">Search films and series, rate with half-stars, track episodes, and keep everything locally on your device.</string>
     <string name="home_explore_cta">Explore films &amp; series</string>
     <string name="home_toggle_theme">Switch theme</string>
+    <string name="home_stats_cta">Year in Review &amp; Stats</string>
+    <string name="home_stats_cta_sub">Watch time, monthly chart, top genres &amp; directors</string>
     <string name="snackbar_episode_rollover">Moved to Season %1$d, Episode %2$d</string>
     <string name="snackbar_series_completed">Completed %1$s!</string>
+
+    <!-- Year in Review / Stats screen -->
+    <string name="stats_title">Year in Review</string>
+    <string name="stats_all_time">All time</string>
+    <string name="stats_watch_time">Total watch time</string>
+    <string name="stats_hours_value">%1$d h</string>
+    <string name="stats_hours_days_value">%1$d h · %2$.1f days</string>
+    <string name="stats_titles_watched">Titles logged</string>
+    <string name="stats_rewatches">Rewatches</string>
+    <string name="stats_monthly_activity">Monthly activity</string>
+    <string name="stats_top_genres">Top genres</string>
+    <string name="stats_top_directors">Top directors</string>
+    <string name="stats_top_actors">Most watched cast</string>
+    <string name="stats_top_decades">Favorite decades</string>
+    <string name="stats_empty_title">No watch history for this period</string>
+    <string name="stats_empty_hint">Log watched films and series to unlock your cinema stats.</string>
 
     <!-- Discover / Search screen -->
     <string name="discover_search_hint">Search movies &amp; series…</string>
@@ -70,23 +89,44 @@
     <string name="discover_no_results">Nothing found for \"%1$s\"</string>
     <string name="discover_no_results_hint">Check the spelling or try the original English title.</string>
     <string name="discover_offline_title">Unable to reach catalog</string>
-    <string name="discover_offline_hint">Check your internet connection. Your local library still works offline.</string>
-    <string name="discover_fallback_notice">TMDB unavailable, showing Cinemeta results</string>
+    <string name="discover_offline_hint">Check your internet connection. If you are in Russia, add a free Kinopoisk Unofficial key in Settings.</string>
+    <string name="discover_fallback_notice">Primary source unavailable, showing fallback results</string>
 
     <!-- Library screen -->
     <string name="library_title">My Library</string>
-    <string name="library_view_grid">Poster grid</string>
-    <string name="library_view_diary">Diary timeline</string>
+    <string name="library_view_grid">Grid</string>
+    <string name="library_view_diary">Diary</string>
+    <string name="library_view_lists">Lists</string>
+    <string name="library_search_hint">Search title, director, actor, #tag…</string>
     <string name="library_sort">Sort</string>
     <string name="sort_recent">Recently updated</string>
     <string name="sort_rating">My rating</string>
     <string name="sort_year">Release year</string>
     <string name="sort_title">Title A–Z</string>
     <string name="library_rating_filter_chip">Rated %1$s ★</string>
+    <string name="library_tag_filter_chip">#%1$s</string>
     <string name="library_empty_filtered">No titles match these filters</string>
     <string name="library_diary_empty">No watch diary entries yet</string>
     <string name="library_diary_empty_hint">Mark a film as watched or log a review to start your cinema diary.</string>
     <string name="library_rewatch_badge">Rewatch</string>
+
+    <!-- Custom Lists -->
+    <string name="lists_new">New list</string>
+    <string name="lists_empty_title">No custom lists yet</string>
+    <string name="lists_empty_hint">Group favorite films, director marathons, or ranked top 10 lists.</string>
+    <string name="lists_count_items">%1$d titles</string>
+    <string name="lists_ranked_badge">Ranked</string>
+    <string name="list_editor_create_title">Create list</string>
+    <string name="list_editor_edit_title">Edit list</string>
+    <string name="list_editor_name">List name</string>
+    <string name="list_editor_desc">Description (optional)</string>
+    <string name="list_editor_ranked">Numbered ranked list (1, 2, 3…)</string>
+    <string name="list_detail_empty">This list has no titles yet. Open any film or series and tap Add to list.</string>
+    <string name="list_delete_confirm_title">Delete list?</string>
+    <string name="list_delete_confirm_body">Delete \"%1$s\"? Your tracked films stay in your library.</string>
+    <string name="list_move_up">Move up</string>
+    <string name="list_move_down">Move down</string>
+    <string name="list_remove_item">Remove from list</string>
 
     <!-- Title Detail screen -->
     <string name="detail_personal_log">Your log &amp; rating</string>
@@ -95,6 +135,11 @@
     <string name="detail_clear_rating">Clear rating</string>
     <string name="detail_favorite_add">Add to favorites</string>
     <string name="detail_favorite_remove">Remove from favorites</string>
+    <string name="detail_add_to_list">Add to list</string>
+    <string name="detail_lists_sheet_title">Add to lists</string>
+    <string name="detail_share_card">Share card</string>
+    <string name="detail_share_chooser">Share CineTrack card</string>
+    <string name="detail_share_error">Unable to create share card</string>
     <string name="detail_edit_log">Edit log &amp; review</string>
     <string name="detail_write_review">Log / write review</string>
     <string name="detail_log_rewatch">+ Log rewatch</string>
@@ -105,6 +150,11 @@
     <string name="detail_season_label">Season %1$d</string>
     <string name="detail_season_episodes_count">%1$d ep</string>
     <string name="detail_episode_label">Episode %1$d</string>
+    <string name="detail_episode_number_short">E%1$d</string>
+    <string name="detail_episodes_list_show">Episode checklist</string>
+    <string name="detail_episodes_list_hide">Hide episodes</string>
+    <string name="detail_mark_season_watched">Mark season watched</string>
+    <string name="detail_clear_season_watched">Clear season</string>
     <string name="detail_pick_season">Select season</string>
     <string name="detail_pick_episode">Select episode</string>
     <string name="detail_new_episodes_badge">New episodes available</string>
@@ -112,6 +162,10 @@
     <string name="detail_about">Synopsis</string>
     <string name="detail_director">Director</string>
     <string name="detail_cast">Cast</string>
+    <string name="detail_similar_titles">Similar titles</string>
+    <string name="detail_related_empty">No matching titles found</string>
+    <string name="detail_related_genre_title">Genre: %1$s</string>
+    <string name="detail_related_person_title">Filmography: %1$s</string>
     <string name="detail_runtime_min">%1$d min</string>
     <string name="detail_show_more">Show more</string>
     <string name="detail_show_less">Show less</string>
@@ -126,6 +180,12 @@
     <string name="log_sheet_date">Watched date</string>
     <string name="log_sheet_rewatch">I\'ve seen this before (rewatch)</string>
     <string name="log_sheet_like">Favorite ♥</string>
+    <string name="log_sheet_tags_label">Tags (comma-separated)</string>
+    <string name="log_sheet_tags_hint">IMAX, cinema, with friends</string>
+    <string name="tag_preset_imax">IMAX</string>
+    <string name="tag_preset_cinema">Cinema</string>
+    <string name="tag_preset_friends">With friends</string>
+    <string name="tag_preset_original">Original audio</string>
     <string name="log_sheet_review_label">Review or personal note</string>
     <string name="log_sheet_review_hint">What stood out to you?</string>
     <string name="log_sheet_save">Save log</string>
@@ -152,12 +212,29 @@
     <string name="language_english">English</string>
     <string name="language_russian">Русский</string>
 
+    <string name="settings_provider_select">Catalog source</string>
+    <string name="provider_auto">Auto</string>
+    <string name="provider_kinopoisk">Kinopoisk</string>
+    <string name="provider_tmdb">TMDB</string>
+    <string name="provider_cinemeta">Cinemeta</string>
     <string name="settings_provider_active">Active source</string>
     <string name="settings_provider_cinemeta">Cinemeta (built-in, no key needed)</string>
-    <string name="settings_provider_tmdb">TMDB + Cinemeta fallback</string>
+    <string name="settings_provider_tmdb">TMDB + fallback</string>
+    <string name="settings_provider_kinopoisk">Kinopoisk Unofficial (works in RU without VPN)</string>
+
+    <string name="settings_kp_key">Kinopoisk Unofficial API key</string>
+    <string name="settings_kp_key_set">Configured locally (works in RU without VPN)</string>
+    <string name="settings_kp_key_empty">Free key (500 req/day) for RU catalog &amp; posters without VPN</string>
+    <string name="settings_kp_dialog_title">Kinopoisk Unofficial API key</string>
+    <string name="settings_kp_dialog_desc">Get a free API key at kinopoiskapiunofficial.tech (500 requests/day). Stored strictly on-device and never included in JSON backups.</string>
+    <string name="settings_kp_dialog_hint">X-API-KEY</string>
+    <string name="settings_kp_get_key">Get free key</string>
+    <string name="settings_kp_valid">Kinopoisk API key works!</string>
+    <string name="settings_kp_invalid">Kinopoisk key check failed. Check your key or connection.</string>
+
     <string name="settings_tmdb_key">TMDB API key (optional)</string>
     <string name="settings_tmdb_key_set">Configured locally (never exported)</string>
-    <string name="settings_tmdb_key_empty">Add your own free TMDB key for localized Russian synopses &amp; posters</string>
+    <string name="settings_tmdb_key_empty">Add your own free TMDB key for localized synopses &amp; posters</string>
     <string name="settings_tmdb_dialog_title">TMDB API key</string>
     <string name="settings_tmdb_dialog_desc">Paste a TMDB v3 API key or v4 Read Access Token. Stored strictly on-device and never included in JSON backups.</string>
     <string name="settings_tmdb_dialog_hint">API key or Bearer token</string>
@@ -171,9 +248,20 @@
     <string name="settings_copy_json">Copy JSON to clipboard</string>
     <string name="settings_import_file">Import JSON from file</string>
     <string name="settings_import_clipboard">Restore JSON from clipboard</string>
+    <string name="settings_import_letterboxd">Import Letterboxd CSV</string>
+    <string name="settings_import_letterboxd_desc">Supports watched.csv, ratings.csv, diary.csv, and watchlist.csv</string>
     <string name="settings_clear_cache">Clear poster cache</string>
     <string name="settings_reset_library">Reset entire library</string>
-    <string name="settings_reset_library_desc">Delete all tracked titles and diary entries</string>
+    <string name="settings_reset_library_desc">Delete all tracked titles, lists, and diary entries</string>
+
+    <string name="letterboxd_confirm_title">Import from Letterboxd?</string>
+    <string name="letterboxd_confirm_body">Found %1$d films. Choose how to import them into your local library.</string>
+    <string name="letterboxd_import_watched">Import as Watched</string>
+    <string name="letterboxd_import_watchlist">Import as Watchlist</string>
+    <string name="letterboxd_import_success">Imported %1$d new, updated %2$d, diary entries: %3$d</string>
+    <string name="letterboxd_error_empty">CSV file is empty</string>
+    <string name="letterboxd_error_columns">Missing Letterboxd columns (expected Name)</string>
+    <string name="letterboxd_error_no_rows">No valid film rows found in CSV</string>
 
     <string name="backup_exported_file">Backup saved successfully</string>
     <string name="backup_copied_clipboard">JSON backup copied to clipboard</string>
@@ -190,10 +278,10 @@
     <string name="backup_error_orphan_diary">Backup contains diary entries referencing missing items</string>
     <string name="settings_cache_cleared">Poster cache cleared</string>
     <string name="settings_reset_confirm_title">Reset entire library?</string>
-    <string name="settings_reset_confirm_body">This permanently deletes every tracked film, series, rating, review, and diary entry on this device. Export a JSON backup first if you want to keep your data.</string>
+    <string name="settings_reset_confirm_body">This permanently deletes every tracked film, series, custom list, rating, review, and diary entry on this device. Export a JSON backup first if you want to keep your data.</string>
     <string name="settings_library_reset_done">Library cleared</string>
 
     <string name="settings_about_version">Version %1$s</string>
     <string name="settings_about_license">Licensed under GNU GPL v3.0</string>
-    <string name="settings_about_attribution">Catalog metadata powered by Cinemeta and optional user-configured TMDB API. CineTrack is not endorsed or certified by TMDB or Letterboxd.</string>
+    <string name="settings_about_attribution">Catalog metadata powered by Cinemeta and optional user-configured Kinopoisk Unofficial or TMDB API. CineTrack is not endorsed or certified by Kinopoisk, TMDB, or Letterboxd.</string>
 </resources>
